@@ -1,0 +1,104 @@
+using System;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace Webbox.Training
+{
+    internal sealed class FighterSelectView
+    {
+        private static readonly Rect FullFrame = new Rect(0, 0, 1, 1);
+        private static readonly Rect SpriteCrop = new Rect(0.34f, 0.48f, 0.43f, 0.49f);
+        private static readonly Rect AvatarCrop = new Rect(0.07f, 0.25f, 0.86f, 0.69f);
+        private static readonly Rect TargetCrop = new Rect(0.22f, 0, 0.56f, 1);
+
+        private readonly VisualElement root;
+        private readonly Label mapName;
+        private readonly Label fighterName;
+        private readonly Label fighterBio;
+        private readonly Image fighterImage;
+        private readonly ScrollView rosterScroll;
+        private readonly Button[] tiles;
+
+        internal FighterSelectView(VisualElement root, VisualTreeAsset tileTemplate, FighterSpritePack[] roster,
+            Sprite target, float brightness, Action<int> choose, Action back, Action confirm)
+        {
+            this.root = root;
+            mapName = root.Q<Label>("map-name");
+            fighterName = root.Q<Label>("fighter-name");
+            fighterBio = root.Q<Label>("fighter-bio");
+            fighterImage = root.Q<Image>("fighter-image");
+            rosterScroll = root.Q<ScrollView>("roster-scroll");
+            root.Q<Button>("back").clicked += back;
+            root.Q<Button>("confirm").clicked += confirm;
+
+            fighterImage.style.opacity = brightness;
+            Image targetImage = root.Q<Image>("target-image");
+            targetImage.style.opacity = brightness;
+            ShowImage(targetImage, target, TargetCrop);
+
+            VisualElement grid = root.Q("roster");
+            grid.Clear();
+            tiles = new Button[roster.Length];
+            for (int i = 0; i < roster.Length; i++)
+            {
+                TemplateContainer slot = tileTemplate.Instantiate();
+                slot.AddToClassList("tile-instance");
+                Button tile = slot.Q<Button>("fighter-tile");
+                Image image = tile.Q<Image>("tile-image");
+                bool playable = roster[i].IdlePose != null;
+                tile.SetEnabled(playable);
+                image.style.display = playable ? DisplayStyle.Flex : DisplayStyle.None;
+                tile.Q<Label>("tile-empty").style.display = playable ? DisplayStyle.None : DisplayStyle.Flex;
+                if (playable)
+                {
+                    Sprite portrait = roster[i].Portrait;
+                    image.style.opacity = brightness;
+                    image.EnableInClassList("portrait", portrait != null);
+                    ShowImage(image, portrait != null ? portrait : roster[i].IdlePose,
+                        portrait != null ? AvatarCrop : SpriteCrop);
+                    tile.tooltip = roster[i].DisplayName;
+                    int index = i;
+                    tile.clicked += () => choose(index);
+                }
+                tiles[i] = tile;
+                grid.Add(slot);
+            }
+        }
+
+        internal void SetVisible(bool visible) =>
+            root.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
+
+        internal void ShowSelection(string map, FighterSpritePack fighter, int selected)
+        {
+            mapName.text = map;
+            fighterName.text = fighter.DisplayName;
+            fighterBio.text = fighter.Biography;
+            fighterBio.style.display = string.IsNullOrWhiteSpace(fighter.Biography) ? DisplayStyle.None : DisplayStyle.Flex;
+
+            Sprite avatar = fighter.Portrait;
+            fighterImage.EnableInClassList("portrait", avatar != null);
+            ShowImage(fighterImage, avatar != null ? avatar : fighter.IdlePose, avatar != null ? FullFrame : SpriteCrop);
+            for (int i = 0; i < tiles.Length; i++)
+                tiles[i].EnableInClassList("selected", i == selected);
+            // Wait for the visible panel to finish layout before scrolling to its current selection.
+            Button selectedTile = tiles[selected];
+            rosterScroll.schedule.Execute(() => rosterScroll.ScrollTo(selectedTile));
+        }
+
+        private static void ShowImage(Image image, Sprite sprite, Rect crop)
+        {
+            if (sprite == null)
+            {
+                image.image = null;
+                return;
+            }
+
+            Texture2D texture = sprite.texture;
+            Rect frame = sprite.rect;
+            image.image = texture;
+            image.uv = new Rect((frame.x + crop.x * frame.width) / texture.width,
+                (frame.y + crop.y * frame.height) / texture.height, crop.width * frame.width / texture.width,
+                crop.height * frame.height / texture.height);
+        }
+    }
+}

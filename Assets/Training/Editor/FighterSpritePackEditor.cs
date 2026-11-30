@@ -10,14 +10,6 @@ namespace Webbox.Training
     internal sealed class FighterSpritePackEditor : Editor
     {
         private const float ReferenceHeight = 71f / 30f;
-        private static readonly string[] FrameFields =
-        {
-            "idleFrames", "walkFrames", "guardFrames", "crouchFrames", "jumpFrames", "landFrames",
-            "windupFrames", "activeFrames", "recoveryFrames",
-            "hookWindupFrames", "hookActiveFrames", "hookRecoveryFrames",
-            "heavyWindupFrames", "heavyActiveFrames", "heavyRecoveryFrames"
-        };
-
         public override void OnInspectorGUI()
         {
             DrawDefaultInspector();
@@ -44,22 +36,18 @@ namespace Webbox.Training
         internal static float ApplyArcadeSettings(FighterSpritePack pack)
         {
             var data = new SerializedObject(pack);
-            SerializedProperty idleFrames = data.FindProperty(FrameFields[0]);
+            SerializedProperty idleFrames = data.FindProperty("idleFrames");
             if (idleFrames.arraySize == 0 || idleFrames.GetArrayElementAtIndex(0).objectReferenceValue is not Sprite idle)
                 throw new InvalidOperationException("Assign the first Idle frame before matching scale.");
 
             var paths = new HashSet<string>();
-            foreach (string field in FrameFields)
+            SerializedProperty property = data.GetIterator();
+            while (property.NextVisible(true))
             {
-                SerializedProperty frames = data.FindProperty(field);
-                for (int index = 0; index < frames.arraySize; index++)
-                {
-                    if (frames.GetArrayElementAtIndex(index).objectReferenceValue is Sprite frame)
-                        paths.Add(AssetDatabase.GetAssetPath(frame));
-                }
+                if (property.propertyType == SerializedPropertyType.ObjectReference &&
+                    property.propertyPath != "portrait" && property.objectReferenceValue is Sprite frame)
+                    paths.Add(AssetDatabase.GetAssetPath(frame));
             }
-            if (data.FindProperty("airShadow").objectReferenceValue is Sprite shadow)
-                paths.Add(AssetDatabase.GetAssetPath(shadow));
 
             var importers = new List<TextureImporter>();
             foreach (string path in paths)

@@ -1,0 +1,53 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
+    <ui:Template name="FighterTile" src="project://database/Assets/Training/UI/FighterTile.uxml?fileID=9197481963319205126&amp;guid=05599a3aac7d42439ebfbc56859612e3&amp;type=3#FighterTile"/>
+    <Style src="project://database/Assets/Training/UI/FighterSelect.uss?fileID=7433441132597879392&amp;guid=0ab5fbdc655e4cacb9d15b711a3caa90&amp;type=3#FighterSelect"/>
+    <ui:VisualElement name="fighter-select" class="fighter-select">
+        <ui:VisualElement name="layout" class="select-layout">
+            <ui:VisualElement name="header" class="select-header">
+                <ui:Label name="title" text="选择角色" class="select-title"/>
+                <ui:Label name="map-name" text="夜市屋顶" class="map-name"/>
+            </ui:VisualElement>
+            <ui:VisualElement name="previews" class="previews">
+                <ui:VisualElement name="fighter-panel" class="preview-panel fighter-panel">
+                    <ui:VisualElement name="fighter-image-area" class="preview-image-area">
+                        <ui:Image name="fighter-image" class="preview-image portrait" style="--unity-image: url(&quot;project://database/Assets/Training/Art/PhotoFighter/TheoPortrait.jpg?fileID=21300000&amp;guid=fbc1681aafbd467a8ea814de5fe9d1de&amp;type=3#TheoPortrait&quot;);"/>
+                        <ui:Label name="player-badge" text="玩家一" class="player-badge"/>
+                    </ui:VisualElement>
+                    <ui:VisualElement class="preview-caption">
+                        <ui:Label name="fighter-name" text="Theo" class="fighter-name"/>
+                        <ui:Label name="fighter-bio" text="NCPA唯一习武之人" class="fighter-bio"/>
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:VisualElement name="target-panel" class="preview-panel target-panel">
+                    <ui:VisualElement name="target-image-area" class="preview-image-area">
+                        <ui:Image name="target-image" class="preview-image" style="--unity-image: url(&quot;project://database/Assets/Training/Art/Target.png?fileID=21300000&amp;guid=90f1f8da204504aa6a7af5dc2aeeca59&amp;type=3#Target&quot;);"/>
+                    </ui:VisualElement>
+                    <ui:VisualElement class="preview-caption">
+                        <ui:Label name="target-name" text="训练靶" class="target-name"/>
+                    </ui:VisualElement>
+                </ui:VisualElement>
+            </ui:VisualElement>
+            <ui:VisualElement name="roster-panel" class="roster-panel">
+                <ui:ScrollView name="roster-scroll" horizontal-scroller-visibility="Hidden" vertical-scroller-visibility="Auto" class="roster-scroll">
+                    <ui:VisualElement name="roster" class="roster">
+                        <ui:Instance template="FighterTile" class="tile-instance"/>
+                        <ui:Instance template="FighterTile" class="tile-instance"/>
+                        <ui:Instance template="FighterTile" class="tile-instance"/>
+                        <ui:Instance template="FighterTile" class="tile-instance"/>
+                        <ui:Instance template="FighterTile" class="tile-instance"/>
+                        <ui:Instance template="FighterTile" class="tile-instance"/>
+                        <ui:Instance template="FighterTile" class="tile-instance"/>
+                        <ui:Instance template="FighterTile" class="tile-instance"/>
+                        <ui:Instance template="FighterTile" class="tile-instance"/>
+                        <ui:Instance template="FighterTile" class="tile-instance"/>
+                        <ui:Instance template="FighterTile" class="tile-instance"/>
+                    </ui:VisualElement>
+                </ui:ScrollView>
+            </ui:VisualElement>
+            <ui:VisualElement name="actions" class="select-actions">
+                <ui:Button name="back" text="Esc   返回" focusable="false" class="select-button back-button"/>
+                <ui:Button name="confirm" text="回车   开始训练" focusable="false" class="select-button confirm-button"/>
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

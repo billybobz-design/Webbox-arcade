@@ -63,3 +63,165 @@ MonoBehaviour:
   - {fileID: 21300000, guid: 9cb053cc793a46d8b9fedcd848935d89, type: 3}
   - {fileID: 21300000, guid: 472c91a68bd44053a8f1c54db0eaebf7, type: 3}
   airShadow: {fileID: 21300000, guid: cfc3d732a4f84a41b71d90e54655d6d7, type: 3}
+  crouchGuardFrames:
+  - {fileID: 21300000, guid: dd60d3ec92114d17bcb35a0401c0f425, type: 3}
+  signatureWindow: 0.45
+  lowPunch:
+    level: 1
+    windup: .08
+    active: .12
+    recovery: .15
+    damage: 10
+    hitStop: 0.035
+    offset: {x: 1.04, y: 1.55}
+    size: {x: .88, y: .46}
+    windupFrames: []
+    activeFrames: []
+    recoveryFrames: []
+  highPunch:
+    level: 0
+    windup: .13
+    active: .10
+    recovery: .20
+    damage: 17
+    hitStop: 0.035
+    offset: {x: 1.13, y: 1.67}
+    size: {x: .87, y: .57}
+    windupFrames: []
+    activeFrames: []
+    recoveryFrames: []
+  lowKick:
+    level: 2
+    windup: .10
+    active: .10
+    recovery: .21
+    damage: 12
+    hitStop: 0.035
+    offset: {x: 1.16, y: .55}
+    size: {x: .94, y: .40}
+    windupFrames:
+    - {fileID: 21300000, guid: a391afa324354581b576204a54dcf02a, type: 3}
+    activeFrames:
+    - {fileID: 21300000, guid: f639a14f923f48eca6b4a1fc28807723, type: 3}
+    recoveryFrames:
+    - {fileID: 21300000, guid: 840c03008c414052a3a53354a94ecaf9, type: 3}
+  highKick:
+    level: 0
+    windup: .14
+    active: .10
+    recovery: .23
+    damage: 18
+    hitStop: 0.035
+    offset: {x: 1.24, y: 1.43}
+    size: {x: 1.01, y: .52}
+    windupFrames:
+    - {fileID: 21300000, guid: a391afa324354581b576204a54dcf02a, type: 3}
+    activeFrames:
+    - {fileID: 21300000, guid: ed23aa7de87645ec8c5f09b2ef2c3c90, type: 3}
+    recoveryFrames:
+    - {fileID: 21300000, guid: 840c03008c414052a3a53354a94ecaf9, type: 3}
+  crouchPunch:
+    level: 1
+    windup: .08
+    active: .10
+    recovery: .17
+    damage: 9
+    hitStop: 0.035
+    offset: {x: .92, y: .92}
+    size: {x: .77, y: .42}
+    windupFrames:
+    - {fileID: 21300000, guid: dd60d3ec92114d17bcb35a0401c0f425, type: 3}
+    activeFrames:
+    - {fileID: 21300000, guid: 27e04dc1f92d40d680b3c8fa72fb6a5d, type: 3}
+    recoveryFrames:
+    - {fileID: 21300000, guid: dd60d3ec92114d17bcb35a0401c0f425, type: 3}
+  uppercut:
+    level: 0
+    windup: .12
+    active: .09
+    recovery: .27
+    damage: 22
+    hitStop: 0.035
+    offset: {x: .87, y: 1.63}
+    size: {x: .68, y: 1.05}
+    windupFrames:
+    - {fileID: 21300000, guid: dd60d3ec92114d17bcb35a0401c0f425, type: 3}
+    activeFrames:
+    - {fileID: 21300000, guid: f6b960bd5f174f12996b51df2916548a, type: 3}
+    recoveryFrames:
+    - {fileID: 21300000, guid: 840c03008c414052a3a53354a94ecaf9, type: 3}
+  sweep:
+    level: 2
+    windup: .14
+    active: .11
+    recovery: .26
+    damage: 16
+    hitStop: 0.035
+    offset: {x: 1.22, y: .29}
+    size: {x: 1.08, y: .45}
+    windupFrames:
+    - {fileID: 21300000, guid: dd60d3ec92114d17bcb35a0401c0f425, type: 3}
+    activeFrames:
+    - {fileID: 21300000, guid: e652679413f149f48f2f84a605a46692, type: 3}
+    recoveryFrames:
+    - {fileID: 21300000, guid: dd60d3ec92114d17bcb35a0401c0f425, type: 3}
+  roundhouse:
+    level: 3
+    windup: .16
+    active: .10
+    recovery: .26
+    damage: 21
+    hitStop: 0.035
+    offset: {x: 1.20, y: 1.40}
+    size: {x: 1.06, y: .66}
+    windupFrames:
+    - {fileID: 21300000, guid: a391afa324354581b576204a54dcf02a, type: 3}
+    activeFrames:
+    - {fileID: 21300000, guid: efd53a3ae6a74b188d5e57bcee5790b4, type: 3}
+    recoveryFrames:
+    - {fileID: 21300000, guid: 840c03008c414052a3a53354a94ecaf9, type: 3}
+  jumpPunch:
+    level: 0
+    windup: .06
+    active: .13
+    recovery: .14
+    damage: 12
+    hitStop: 0.035
+    offset: {x: .96, y: 1.04}
+    size: {x: .81, y: .66}
+    windupFrames:
+    - {fileID: 21300000, guid: 2c23d318ff5a424ab0ee9cb5fcdffd61, type: 3}
+    activeFrames:
+    - {fileID: 21300000, guid: 8d30722713d3475d8b50fe458574a708, type: 3}
+    recoveryFrames:
+    - {fileID: 21300000, guid: 2c23d318ff5a424ab0ee9cb5fcdffd61, type: 3}
+  jumpKick:
+    level: 3
+    windup: .07
+    active: .14
+    recovery: .16
+    damage: 16
+    hitStop: 0.035
+    offset: {x: 1.18, y: .75}
+    size: {x: 1.03, y: .66}
+    windupFrames:
+    - {fileID: 21300000, guid: 2c23d318ff5a424ab0ee9cb5fcdffd61, type: 3}
+    activeFrames:
+    - {fileID: 21300000, guid: bda32150291e404baec52e830ad9170d, type: 3}
+    recoveryFrames:
+    - {fileID: 21300000, guid: 2c23d318ff5a424ab0ee9cb5fcdffd61, type: 3}
+  signature:
+    level: 1
+    windup: .14
+    active: .15
+    recovery: .24
+    damage: 25
+    hitStop: .075
+    offset: {x: 1.35, y: 1.33}
+    size: {x: 1.22, y: .75}
+    windupFrames:
+    - {fileID: 21300000, guid: a391afa324354581b576204a54dcf02a, type: 3}
+    activeFrames:
+    - {fileID: 21300000, guid: 7ecf9943d6934aba85f3c7d70e4a1cfe, type: 3}
+    recoveryFrames:
+    - {fileID: 21300000, guid: 840c03008c414052a3a53354a94ecaf9, type: 3}

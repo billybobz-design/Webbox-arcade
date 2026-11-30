@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.UIElements;
 
 namespace Webbox.Training
 {
@@ -25,14 +26,9 @@ namespace Webbox.Training
         private const float MapPreviewInset = 9f;
         private const float MapCaptionHeight = 49f;
         private static readonly Rect TrainingButton = new Rect(48, 246, 300, 60);
-        private static readonly Rect TwoPlayerButton = new Rect(48, 318, 300, 60);
-        private static readonly Rect BackButton = new Rect(32, 448, 146, 48);
-        private static readonly Rect StartButton = new Rect(716, 448, 212, 48);
         private static readonly Rect MapBackButton = new Rect(MapMargin, 429, 128, 42);
         private static readonly Rect MapContinueButton = new Rect(Width - MapMargin - 176, 429, 176, 42);
         private static readonly Rect FullSprite = new Rect(0, 0, 1, 1);
-        private static readonly Rect PortraitCrop = new Rect(0.34f, 0.48f, 0.43f, 0.49f);
-        private static readonly Rect TargetCrop = new Rect(0.22f, 0, 0.56f, 1);
         private static readonly Color Paper = new Color32(253, 235, 203, 255);
         private static readonly Color Muted = new Color32(173, 153, 161, 255);
         private static readonly Color Ink = new Color32(7, 4, 13, 247);
@@ -47,7 +43,6 @@ namespace Webbox.Training
         private static readonly Color MenuButtonBorder = ((Color)new Color32(211, 153, 88, 255)).linear;
         private static readonly Color MenuLockedBorder = ((Color)new Color32(64, 55, 76, 255)).linear;
         private static readonly Color MenuKeyBackground = ((Color)new Color32(14, 17, 30, 255)).linear;
-        private static readonly Color PreviewBackground = new Color32(28, 20, 41, 255);
 
         [SerializeField] private Camera stageCamera;
         [SerializeField] private TrainingFighter fighter;
@@ -55,10 +50,15 @@ namespace Webbox.Training
         [SerializeField] private Transform leftBoundary;
         [SerializeField] private Transform rightBoundary;
         [SerializeField] private FighterSpritePack[] selectableFighters;
+        [SerializeField] private UIDocument fighterSelectDocument;
+        [SerializeField] private VisualTreeAsset fighterTileTemplate;
+        [SerializeField, Range(0f, 1f)] private float fighterSelectImageBrightness = 0.8f;
         [SerializeField] private SpriteRenderer menuBackdrop;
         [SerializeField] private SpriteRenderer stageBackdrop;
         [SerializeField] private TrainingMap[] selectableMaps;
+        [SerializeField] private Font uiFont;
 
+        private FighterSelectView fighterSelectView;
         private FighterSpritePack[] roster;
         private TrainingMap[] maps;
         private int selectedFighter;
@@ -69,9 +69,7 @@ namespace Webbox.Training
         private GUIStyle label;
         private Rect viewport;
 
-        private string CurrentMapName => maps.Length > 0 ? maps[selectedMap].DisplayName : "NIGHT MARKET ROOFTOP";
-        private Rect CurrentBackButton => screen == ScreenMode.MapSelect ? MapBackButton : BackButton;
-        private Rect CurrentConfirmButton => screen == ScreenMode.MapSelect ? MapContinueButton : StartButton;
+        private string CurrentMapName => maps.Length > 0 ? maps[selectedMap].DisplayName : "夜市屋顶";
 
         private void Start()
         {
@@ -88,6 +86,17 @@ namespace Webbox.Training
                 float viewHeight = 2f * stageCamera.orthographicSize;
                 float scale = Mathf.Max(viewHeight * Width / Height / size.x, viewHeight / size.y);
                 menuBackdrop.transform.localScale = new Vector3(scale, scale, 1f);
+            }
+            if (fighterSelectDocument != null)
+            {
+                VisualElement root = fighterSelectDocument.rootVisualElement;
+                root.style.display = DisplayStyle.None;
+                if (selectedFighter >= 0 && fighterSelectDocument.visualTreeAsset != null && fighterTileTemplate != null)
+                {
+                    fighterSelectView = new FighterSelectView(root, fighterTileTemplate, roster, target.PreviewSprite,
+                        fighterSelectImageBrightness, SelectFighter, () => ApplyMenuAction(MenuAction.Back, 0),
+                        () => ApplyMenuAction(MenuAction.Confirm, 0));
+                }
             }
             SetScreen(ScreenMode.MainMenu);
             UpdateViewport();
@@ -109,7 +118,7 @@ namespace Webbox.Training
 
             if (keyboard.escapeKey.wasPressedThisFrame)
             {
-                SetScreen(selectedFighter >= 0 ? ScreenMode.FighterSelect :
+                SetScreen(fighterSelectView != null ? ScreenMode.FighterSelect :
                     maps.Length > 0 ? ScreenMode.MapSelect : ScreenMode.MainMenu);
                 return;
             }
@@ -125,13 +134,18 @@ namespace Webbox.Training
 
             int direction = (keyboard.dKey.isPressed ? 1 : 0) - (keyboard.aKey.isPressed ? 1 : 0);
             float deltaTime = Time.deltaTime;
+            float leftEdge = leftBoundary.position.x;
+            float rightEdge = rightBoundary.position.x;
             if (!fighter.HitPaused)
                 target.Step(deltaTime);
 
-            fighter.Step(deltaTime, direction, keyboard.jKey.wasPressedThisFrame, keyboard.kKey.wasPressedThisFrame,
-                keyboard.wKey.wasPressedThisFrame, keyboard.sKey.isPressed,
-                keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed,
-                leftBoundary.position.x, rightBoundary.position.x, target);
+            var attack = keyboard.jKey.wasPressedThisFrame ? TrainingFighter.AttackButton.LP
+                : keyboard.kKey.wasPressedThisFrame ? TrainingFighter.AttackButton.HP
+                : keyboard.uKey.wasPressedThisFrame ? TrainingFighter.AttackButton.LK
+                : keyboard.iKey.wasPressedThisFrame ? TrainingFighter.AttackButton.HK
+                : TrainingFighter.AttackButton.None;
+            fighter.Step(deltaTime, direction, attack, keyboard.wKey.wasPressedThisFrame,
+                keyboard.sKey.isPressed, keyboard.spaceKey.isPressed, leftEdge, rightEdge, target);
         }
 
         private void UpdateMenu(Keyboard keyboard)
@@ -161,6 +175,9 @@ namespace Webbox.Training
                 }
             }
 
+            if (screen == ScreenMode.FighterSelect)
+                return;
+
             Mouse mouse = Mouse.current;
             if (mouse == null)
                 return;
@@ -184,7 +201,13 @@ namespace Webbox.Training
             {
                 index = (index + direction + roster.Length) % roster.Length;
             } while (roster[index].IdlePose == null);
+            SelectFighter(index);
+        }
+
+        private void SelectFighter(int index)
+        {
             selectedFighter = index;
+            fighterSelectView.ShowSelection(CurrentMapName, roster[index], index);
         }
 
         private (MenuAction Action, int Index) GetMenuAction(Mouse mouse)
@@ -198,18 +221,13 @@ namespace Webbox.Training
             if (screen == ScreenMode.MainMenu)
                 return TrainingButton.Contains(position) ? (MenuAction.Confirm, 0) : default;
 
-            if (CurrentBackButton.Contains(position))
+            if (MapBackButton.Contains(position))
                 return (MenuAction.Back, 0);
-            if (CurrentConfirmButton.Contains(position))
+            if (MapContinueButton.Contains(position))
                 return (MenuAction.Confirm, 0);
-            bool selectingMap = screen == ScreenMode.MapSelect;
-            int choiceCount = selectingMap ? maps.Length : roster.Length;
-            for (int i = 0; i < choiceCount; i++)
+            for (int i = 0; i < maps.Length; i++)
             {
-                if (!selectingMap && roster[i].IdlePose == null)
-                    continue;
-                Rect choice = selectingMap ? MapCard(i) : FighterTile(i);
-                if (choice.Contains(position))
+                if (MapCard(i).Contains(position))
                     return (MenuAction.Choose, i);
             }
             return default;
@@ -220,10 +238,7 @@ namespace Webbox.Training
             switch (action)
             {
                 case MenuAction.Choose:
-                    if (screen == ScreenMode.MapSelect)
-                        selectedMap = index;
-                    else if (roster[index].IdlePose != null)
-                        selectedFighter = index;
+                    selectedMap = index;
                     break;
                 case MenuAction.Back:
                     SetScreen(screen == ScreenMode.FighterSelect && maps.Length > 0
@@ -232,7 +247,7 @@ namespace Webbox.Training
                 case MenuAction.Confirm:
                     if (screen == ScreenMode.MainMenu && maps.Length > 0)
                         SetScreen(ScreenMode.MapSelect);
-                    else if (screen != ScreenMode.FighterSelect && selectedFighter >= 0)
+                    else if (screen != ScreenMode.FighterSelect && fighterSelectView != null)
                         SetScreen(ScreenMode.FighterSelect);
                     else
                         StartTraining();
@@ -246,15 +261,19 @@ namespace Webbox.Training
                 stageBackdrop.sprite = maps[selectedMap].Backdrop;
             if (selectedFighter >= 0)
                 fighter.SelectSpritePack(roster[selectedFighter]);
-            ResetTraining();
             showBoxes = false;
             SetScreen(ScreenMode.Training);
+            ResetTraining();
         }
 
         private void SetScreen(ScreenMode next)
         {
             screen = next;
             mousePress = default;
+            target.gameObject.SetActive(next == ScreenMode.Training);
+            fighterSelectView?.SetVisible(next == ScreenMode.FighterSelect);
+            if (next == ScreenMode.FighterSelect)
+                fighterSelectView.ShowSelection(CurrentMapName, roster[selectedFighter], selectedFighter);
             if (menuBackdrop != null)
                 menuBackdrop.enabled = next == ScreenMode.MainMenu && menuBackdrop.sprite != null;
         }
@@ -277,9 +296,9 @@ namespace Webbox.Training
 
         private void OnGUI()
         {
-            if (Event.current.type != EventType.Repaint || viewport.width <= 0f)
+            if (screen == ScreenMode.FighterSelect || Event.current.type != EventType.Repaint || viewport.width <= 0f)
                 return;
-            label ??= new GUIStyle(GUI.skin.label) { clipping = TextClipping.Clip };
+            label ??= new GUIStyle(GUI.skin.label) { clipping = TextClipping.Clip, font = uiFont };
 
             Matrix4x4 originalMatrix = GUI.matrix;
             Color originalColor = GUI.color;
@@ -297,18 +316,14 @@ namespace Webbox.Training
             if (screen == ScreenMode.Training)
             {
                 DrawHeader();
-                DrawTargetMarker();
+                DrawFighterMarker(target.Hurtbox, "训练靶", Amber);
                 if (showBoxes)
                 {
-                    DrawWorldBox(target.Hurtbox, Mint, "HURT");
+                    DrawWorldBox(target.Hurtbox, Mint, "受击框");
                     if (fighter.Phase == TrainingFighter.PunchPhase.Active)
-                        DrawWorldBox(fighter.Hitbox, Coral, "HIT");
+                        DrawWorldBox(fighter.Hitbox, Coral, "攻击框");
                 }
                 DrawFooter();
-            }
-            else if (screen == ScreenMode.FighterSelect)
-            {
-                DrawFighterSelect();
             }
             else if (screen == ScreenMode.MapSelect)
             {
@@ -329,35 +344,22 @@ namespace Webbox.Training
                 Fill(0, 0, Width, Height, MenuBackground);
 
             Fill(48, 144, 48, 3, Amber);
-            Text(46, 153, 304, 76, "GRIDLINE", 54, Paper, true);
+            Text(46, 153, 304, 76, "格线拳击", 54, Paper, true);
 
-            bool hovered = GetMenuAction(Mouse.current).Action == MenuAction.Confirm;
-            DrawModeButton(TrainingButton, "TRAINING RANGE", "ENTER", true, hovered);
-            DrawModeButton(TwoPlayerButton, "TWO PLAYERS", "LOCKED", false, false);
+            var hover = GetMenuAction(Mouse.current);
+            DrawModeButton(TrainingButton, "靶场", "单人", true, hover == (MenuAction.Confirm, 0));
+            Text(49, 320, 300, 22, "点击靶场或按回车", 12, Paper, true);
         }
 
-        private void DrawModeButton(Rect button, string title, string hint, bool available, bool hovered)
+        private void DrawModeButton(Rect button, string title, string hint, bool selected, bool hovered)
         {
-            Fill(button.x, button.y, button.width, button.height, available ? MenuButtonBorder : MenuLockedBorder);
+            Fill(button.x, button.y, button.width, button.height, selected ? MenuButtonBorder : MenuLockedBorder);
             Fill(button.x + 3, button.y + 2, button.width - 5, button.height - 4,
-                hovered ? MenuButtonHover : MenuButtonBackground);
-            Text(button.x + 16, button.y, button.width - 96, button.height, title, 19,
-                available ? Paper : Muted, true);
+                selected || hovered ? MenuButtonHover : MenuButtonBackground);
+            Text(button.x + 16, button.y, button.width - 96, button.height, title, 19, Paper, true);
             Fill(button.xMax - 81, button.center.y - 13, 65, 26, MenuKeyBackground);
-            Text(button.xMax - 81, button.center.y - 13, 65, 26, hint, 12, available ? Amber : Muted, true,
+            Text(button.xMax - 81, button.center.y - 13, 65, 26, hint, 12, selected ? Amber : Muted, true,
                 TextAnchor.MiddleCenter);
-        }
-
-        private Rect FighterTile(int index)
-        {
-            const float gap = 8f;
-            int columns = Mathf.Min(6, roster.Length);
-            int rows = (roster.Length + columns - 1) / columns;
-            float size = Mathf.Min(68f, (148f - gap * (rows - 1)) / rows);
-            float stride = size + gap;
-            float totalWidth = columns * stride - gap;
-            return new Rect((Width - totalWidth) / 2 + index % columns * stride, 340 + index / columns * stride,
-                size, size);
         }
 
         private Rect MapCard(int index)
@@ -372,7 +374,7 @@ namespace Webbox.Training
 
         private void DrawMapSelect()
         {
-            DrawSelectionHeader("CHOOSE A STAGE", "TRAINING RANGE", MapMargin, 33f);
+            DrawSelectionHeader("选择地图", "靶场", MapMargin, 33f);
             var hover = GetMenuAction(Mouse.current);
             for (int i = 0; i < maps.Length; i++)
             {
@@ -391,40 +393,7 @@ namespace Webbox.Training
                     selected ? Paper : Muted, true);
             }
 
-            DrawSelectionButtons("ENTER   CONTINUE", hover.Action, 477f);
-        }
-
-        private void DrawFighterSelect()
-        {
-            DrawSelectionHeader("CHOOSE A FIGHTER", CurrentMapName);
-
-            FighterSpritePack selection = roster[selectedFighter];
-            DrawPreviewPanel(new Rect(32, 94, 548, 222), selection.IdlePose, PortraitCrop,
-                selection.DisplayName, true);
-            DrawPreviewPanel(new Rect(594, 94, 334, 222), target.PreviewSprite, TargetCrop,
-                "TRAINING TARGET", false);
-
-            Fill(32, 330, 896, 191, PreviewBackground);
-            Fill(32, 330, 896, 2, Line);
-            var hover = GetMenuAction(Mouse.current);
-            for (int i = 0; i < roster.Length; i++)
-            {
-                Rect tile = FighterTile(i);
-                bool selected = i == selectedFighter;
-                bool hovered = hover.Action == MenuAction.Choose && hover.Index == i;
-                Sprite portrait = roster[i].IdlePose;
-                Fill(tile.x, tile.y, tile.width, tile.height, selected ? Amber : hovered ? Muted : Line);
-                Fill(tile.x + 2, tile.y + 2, tile.width - 4, tile.height - 4, MenuBackground);
-                if (portrait != null)
-                    DrawSpritePreview(portrait, new Rect(tile.x + 4, tile.y + 4, tile.width - 8, tile.height - 8),
-                        PortraitCrop);
-                else
-                    Text(tile.x, tile.y, tile.width, tile.height, "EMPTY", 10, Muted, true, TextAnchor.MiddleCenter);
-                if (selected)
-                    DrawP1(tile.x + 2, tile.y + 2, 24, 19, 12);
-            }
-
-            DrawSelectionButtons("ENTER   START TRAINING", hover.Action, 491f);
+            DrawSelectionButtons("回车   继续", hover.Action, 477f);
         }
 
         private void DrawSelectionHeader(string heading, string context, float margin = 32f, float top = 23f)
@@ -437,31 +406,9 @@ namespace Webbox.Training
 
         private void DrawSelectionButtons(string confirmLabel, MenuAction hover, float hintY)
         {
-            DrawSelectButton(CurrentBackButton, "ESC   BACK", hover == MenuAction.Back, false);
-            DrawSelectButton(CurrentConfirmButton, confirmLabel, hover == MenuAction.Confirm, true);
-            Text(258, hintY, 444, 26, "LEFT / RIGHT  OR  A / D", 12, Muted, true, TextAnchor.MiddleCenter);
-        }
-
-        private void DrawPreviewPanel(Rect panel, Sprite sprite, Rect crop, string title, bool player)
-        {
-            const float captionHeight = 57f;
-            float captionTop = panel.yMax - captionHeight;
-            Fill(panel.x, panel.y, panel.width, panel.height, PreviewBackground);
-            Fill(panel.x, panel.y, panel.width, 3, player ? Amber : Line);
-            DrawSpritePreview(sprite,
-                new Rect(panel.x + 12, panel.y + 14, panel.width - 24, panel.height - captionHeight - 16), crop);
-            Fill(panel.x, captionTop - 2, panel.width, 2, player ? Brass : Line);
-            Fill(panel.x, captionTop, panel.width, captionHeight, Ink);
-            Text(panel.x + 12, captionTop, panel.width - 24, captionHeight, title, player ? 27 : 20,
-                player ? Paper : Muted, true, TextAnchor.MiddleCenter);
-            if (player)
-                DrawP1(panel.x + 16, panel.y + 17, 48, 30, 17);
-        }
-
-        private void DrawP1(float x, float y, float width, float height, int size)
-        {
-            Fill(x, y, width, height, Amber);
-            Text(x, y, width, height, "P1", size, Ink, true, TextAnchor.MiddleCenter);
+            DrawSelectButton(MapBackButton, "Esc   返回", hover == MenuAction.Back, false);
+            DrawSelectButton(MapContinueButton, confirmLabel, hover == MenuAction.Confirm, true);
+            Text(258, hintY, 444, 26, "左右方向键 / A、D", 12, Muted, true, TextAnchor.MiddleCenter);
         }
 
         private static void DrawSpritePreview(Sprite sprite, Rect area, Rect crop)
@@ -496,20 +443,23 @@ namespace Webbox.Training
         {
             Fill(28, 23, 50, 3, Amber);
             Fill(81, 23, 12, 3, Brass);
-            Text(30, 35, 308, 43, "GRIDLINE", 35, Ink, true);
-            Text(27, 32, 308, 43, "GRIDLINE", 35, Paper, true);
+            Text(30, 35, 308, 43, "格线拳击", 35, Ink, true);
+            Text(27, 32, 308, 43, "格线拳击", 35, Paper, true);
             Fill(28, 76, 206, 22, Ink);
             Fill(28, 76, 2, 22, Amber);
             Text(37, 76, 190, 22, CurrentMapName, 13, Amber, true);
+            Fill(28, 106, 469, 47, Ink);
+            Text(37, 108, 452, 20, "S+J 蹲拳   S+K 上勾拳   后+U 扫腿   后+I 回旋踢", 12, Paper, true);
+            Text(37, 129, 452, 20, "跳后 J/K 跳拳 · U/I 跳踢   下、前、J 追风拳   S+空格 蹲防", 12, Paper, true);
 
             Fill(683, 25, 249, 73, Ink);
             Fill(680, 22, 252, 3, Brass);
             Fill(680, 22, 3, 73, Amber);
             Fill(683, 95, 249, 2, Brass);
             Fill(808, 106, 124, 22, Ink);
-            Text(808, 106, 124, 22, selectedFighter >= 0 || maps.Length > 0 ? "ESC   SELECT" : "ESC   MAIN MENU", 11, Paper, true,
+            Text(808, 106, 124, 22, selectedFighter >= 0 || maps.Length > 0 ? "Esc   返回选择" : "Esc   主菜单", 11, Paper, true,
                 TextAnchor.MiddleCenter);
-            Text(694, 28, 160, 20, "TARGET HEALTH", 13, Muted, true);
+            Text(694, 28, 160, 20, "靶子生命值", 13, Muted, true);
             Text(694, 46, 220, 24, $"{target.Health} / {target.MaxHealth}", 20, Paper, true,
                 TextAnchor.MiddleRight);
             float healthRatio = (float)target.Health / target.MaxHealth;
@@ -523,58 +473,76 @@ namespace Webbox.Training
             }
         }
 
-        private void DrawTargetMarker()
+        private void DrawFighterMarker(Rect hurtbox, string name, Color accent)
         {
-            Rect hurtbox = target.Hurtbox;
             Vector2 anchor = Project(new Vector2(hurtbox.center.x, hurtbox.yMax));
             Fill(anchor.x - 29, anchor.y - 45, 58, 22, Ink);
-            Text(anchor.x - 29, anchor.y - 45, 58, 22, "TARGET", 11, Amber, true, TextAnchor.MiddleCenter);
-            Fill(anchor.x - 1, anchor.y - 23, 2, 10, Amber);
+            Text(anchor.x - 29, anchor.y - 45, 58, 22, name, 11, accent, true, TextAnchor.MiddleCenter);
+            Fill(anchor.x - 1, anchor.y - 23, 2, 10, accent);
         }
 
         private void DrawFooter()
         {
             Fill(0, 465, Width, 75, Ink);
             Fill(0, 465, Width, 2, Brass);
-            Key(28, 476, "A / D", "MOVE", 43);
-            Key(160, 476, "J", "LIGHT PUNCH", 24);
-            Key(304, 476, "K", "HEAVY PUNCH", 24);
-            Key(448, 476, "R", "RESET", 24);
-            Key(28, 506, "W", "JUMP", 43);
-            Key(160, 506, "S", "CROUCH", 24);
-            Key(304, 506, "SHIFT", "GUARD", 47);
-            Key(448, 506, "H", "HITBOXES", 24, showBoxes);
+            Key(28, 476, "A / D", "移动", 43);
+            Key(147, 476, "W", "跳跃", 23);
+            Key(251, 476, "S", "下蹲", 23);
+            Key(355, 476, "Space", "格挡", 47);
+            Key(480, 476, "R", "重置", 23);
+            Key(28, 506, "J", "低拳 LP", 24);
+            Key(147, 506, "K", "高拳 HP", 24);
+            Key(251, 506, "U", "低踢 LK", 24);
+            Key(355, 506, "I", "高踢 HK", 24);
+            Key(480, 506, "H", "判定框", 23, showBoxes);
 
-            Fill(570, 479, 1, 46, Line);
+            Fill(585, 479, 1, 46, Line);
             string punch = fighter.CurrentPunch switch
             {
-                TrainingFighter.PunchKind.Light => "LIGHT PUNCH",
-                TrainingFighter.PunchKind.Hook => "HOOK",
-                TrainingFighter.PunchKind.Heavy => "HEAVY PUNCH",
-                _ => "J  J  K   COMBO"
+                TrainingFighter.PunchKind.LowPunch => "低拳",
+                TrainingFighter.PunchKind.HighPunch => "高拳",
+                TrainingFighter.PunchKind.LowKick => "低踢",
+                TrainingFighter.PunchKind.HighKick => "高踢",
+                TrainingFighter.PunchKind.CrouchPunch => "蹲拳",
+                TrainingFighter.PunchKind.Uppercut => "上勾拳",
+                TrainingFighter.PunchKind.Sweep => "扫腿",
+                TrainingFighter.PunchKind.Roundhouse => "回旋踢",
+                TrainingFighter.PunchKind.JumpPunch => "跳拳",
+                TrainingFighter.PunchKind.JumpKick => "跳踢",
+                TrainingFighter.PunchKind.Signature => "追风拳",
+                _ => ""
             };
-            Text(592, 477, 145, 17, punch, 11, Muted, true);
+            Text(604, 477, 145, 17, punch, 12, Muted, true);
             var phase = fighter.Phase;
-            string state = phase == TrainingFighter.PunchPhase.Ready ? fighter.CurrentStance switch
+            string state = phase switch
             {
-                TrainingFighter.Stance.Idle => "READY",
-                TrainingFighter.Stance.Walk => "MOVE",
-                _ => fighter.CurrentStance.ToString().ToUpperInvariant()
-            } : phase.ToString().ToUpperInvariant();
+                TrainingFighter.PunchPhase.Windup => "前摇",
+                TrainingFighter.PunchPhase.Active => "命中窗口",
+                TrainingFighter.PunchPhase.Recovery => "收招",
+                _ => fighter.CurrentStance switch
+                {
+                    TrainingFighter.Stance.Walk => "移动",
+                    TrainingFighter.Stance.Guard => "站防",
+                    TrainingFighter.Stance.CrouchGuard => "蹲防",
+                    TrainingFighter.Stance.Crouch => "下蹲",
+                    TrainingFighter.Stance.Jump => "跳跃",
+                    TrainingFighter.Stance.Land => "落地",
+                    _ => "就绪"
+                }
+            };
             Color phaseColor = phase == TrainingFighter.PunchPhase.Active ? Coral : Mint;
             Text(592, 495, 155, 27, state, 18, phaseColor, true);
             for (int i = 1; i <= 3; i++)
                 Fill(750 + (i - 1) * 25, 508, 21, 4, (int)phase == i ? phaseColor : Line);
 
-            if (fighter.CanLink)
+            string result = fighter.LastResult switch
             {
-                string followUp = fighter.FollowUpQueued ? "LINK QUEUED" : $"LINK   {fighter.FollowUpKey}";
-                Text(745, 477, 120, 17, followUp, 11, fighter.FollowUpQueued ? Mint : Muted, true);
-            }
-
-            string result = fighter.ComboHits >= 2 ? $"{fighter.ComboHits} HITS" : fighter.LastResult;
+                "HIT" => "命中",
+                "MISS" => "落空",
+                _ => ""
+            };
             if (!string.IsNullOrEmpty(result))
-                Text(839, 495, 93, 27, result, 18, result == "MISS" ? Muted : Amber, true,
+                Text(839, 495, 93, 27, result, 18, result == "落空" ? Muted : Amber, true,
                     TextAnchor.MiddleRight);
         }
 

@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace Webbox.Training
 {
-    public sealed class TrainingTarget : MonoBehaviour
+    public sealed class TrainingTarget : MonoBehaviour, ITrainingHitTarget
     {
         [SerializeField] private SpriteRenderer artwork;
         [SerializeField] private SpriteRenderer impact;
