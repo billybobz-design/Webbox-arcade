@@ -3,6 +3,7 @@
     <ui:Button name="fighter-tile" class="fighter-tile" focusable="false">
         <ui:Image name="tile-image" class="tile-image" picking-mode="Ignore" />
         <ui:Label name="tile-empty" class="tile-empty" text="空位" picking-mode="Ignore" />
-        <ui:Label name="tile-badge" class="player-badge tile-badge" text="一" picking-mode="Ignore" />
+        <ui:Label name="tile-badge" class="player-badge tile-badge" text="P1" picking-mode="Ignore" />
+        <ui:Label name="tile-badge-p2" class="player-badge tile-badge tile-badge-p2" text="P2" picking-mode="Ignore" />
     </ui:Button>
 </ui:UXML>

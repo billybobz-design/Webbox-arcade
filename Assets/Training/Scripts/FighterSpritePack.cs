@@ -36,7 +36,7 @@ namespace Webbox.Training
         [SerializeField] private Sprite[] heavyActiveFrames;
         [SerializeField] private Sprite[] heavyRecoveryFrames;
 
-        public enum AttackLevel { High, Mid, Low, BreakCrouch }
+        public enum AttackLevel { High, Mid, Low, BreakCrouch, Throw }
 
         [Serializable]
         internal struct Move
@@ -82,6 +82,10 @@ namespace Webbox.Training
         [SerializeField] private Move jumpPunch = new(AttackLevel.High, .06f, .13f, .14f, 12, .96f, 1.04f, .81f, .66f);
         [SerializeField] private Move jumpKick = new(AttackLevel.BreakCrouch, .07f, .14f, .16f, 16, 1.18f, .75f, 1.03f, .66f);
         [SerializeField] private Move signature = new(AttackLevel.Mid, .14f, .15f, .24f, 25, 1.35f, 1.33f, 1.22f, .75f, .075f);
+        [SerializeField] private Move crouchLowKick = new(AttackLevel.Low, .16f, .10f, .22f, 11, 1.12f, .32f, 1.02f, .39f);
+        [SerializeField] private Move crouchHighKick = new(AttackLevel.Mid, .19f, .10f, .25f, 14, 1.05f, 1.18f, .99f, .56f);
+        [SerializeField] private Move closeThrow = new(AttackLevel.Throw, .11f, .09f, .29f, 18, .45f, 1.2f, .9f, 1f, .045f);
+        [SerializeField] private Sprite throwReaction;
 
         internal float SignatureWindow => signatureWindow;
 
@@ -97,11 +101,18 @@ namespace Webbox.Training
             TrainingFighter.PunchKind.JumpPunch => jumpPunch,
             TrainingFighter.PunchKind.JumpKick => jumpKick,
             TrainingFighter.PunchKind.Signature => signature,
+            TrainingFighter.PunchKind.CrouchLowKick => crouchLowKick,
+            TrainingFighter.PunchKind.CrouchHighKick => crouchHighKick,
+            TrainingFighter.PunchKind.Throw => closeThrow,
             _ => lowPunch
         };
 
         internal Sprite IdlePose => idleFrames != null && idleFrames.Length > 0 ? idleFrames[0] : null;
         internal Sprite AirShadow => airShadow;
+        internal Sprite ThrowReaction => throwReaction;
+        internal bool HasThrow => closeThrow.activeFrames?.Length > 0;
+        internal bool HasCrouchLowKick => crouchLowKick.activeFrames?.Length > 0;
+        internal bool HasCrouchHighKick => crouchHighKick.activeFrames?.Length > 0;
         internal string DisplayName => string.IsNullOrWhiteSpace(displayName) ? name : displayName;
         internal Sprite Portrait => portrait;
         internal string Biography => biography;

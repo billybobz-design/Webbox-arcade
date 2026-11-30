@@ -576,6 +576,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Webbox.Training.TrainingArena
   stageCamera: {fileID: 519420031}
   fighter: {fileID: 1756826063}
+  secondFighter: {fileID: 2127621005}
   target: {fileID: 1371062133}
   leftBoundary: {fileID: 1209862509}
   rightBoundary: {fileID: 2069394124}
@@ -593,7 +594,6 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 180eefa2e74124fffb83e2e28709e1c8, type: 2}
   fighterSelectDocument: {fileID: 457813143}
   fighterTileTemplate: {fileID: 9197481963319205126, guid: 05599a3aac7d42439ebfbc56859612e3, type: 3}
-  fighterSelectImageBrightness: 0.8
   menuBackdrop: {fileID: 2048315201}
   stageBackdrop: {fileID: 1556765701}
   selectableMaps:

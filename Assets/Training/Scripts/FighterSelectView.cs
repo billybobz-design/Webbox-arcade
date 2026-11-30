@@ -16,27 +16,45 @@ namespace Webbox.Training
         private readonly Label fighterName;
         private readonly Label fighterBio;
         private readonly Image fighterImage;
+        private readonly VisualElement opponentPanel;
+        private readonly Label opponentName;
+        private readonly Label opponentBio;
+        private readonly Image opponentImage;
+        private readonly Button confirmButton;
+        private readonly Sprite target;
         private readonly ScrollView rosterScroll;
+        private readonly VisualElement grid;
         private readonly Button[] tiles;
 
+        internal int Columns
+        {
+            get
+            {
+                float tileWidth = grid[0].resolvedStyle.width;
+                float gridWidth = grid.resolvedStyle.width;
+                return tileWidth > 0f && gridWidth > 0f ? Mathf.Max(1, Mathf.FloorToInt(gridWidth / tileWidth)) : 6;
+            }
+        }
+
         internal FighterSelectView(VisualElement root, VisualTreeAsset tileTemplate, FighterSpritePack[] roster,
-            Sprite target, float brightness, Action<int> choose, Action back, Action confirm)
+            Sprite target, Action<int> choose, Action back, Action confirm)
         {
             this.root = root;
+            this.target = target;
             mapName = root.Q<Label>("map-name");
             fighterName = root.Q<Label>("fighter-name");
             fighterBio = root.Q<Label>("fighter-bio");
             fighterImage = root.Q<Image>("fighter-image");
+            opponentPanel = root.Q("target-panel");
+            opponentName = opponentPanel.Q<Label>("target-name");
+            opponentBio = opponentPanel.Q<Label>("opponent-bio");
+            opponentImage = opponentPanel.Q<Image>("target-image");
             rosterScroll = root.Q<ScrollView>("roster-scroll");
             root.Q<Button>("back").clicked += back;
-            root.Q<Button>("confirm").clicked += confirm;
+            confirmButton = root.Q<Button>("confirm");
+            confirmButton.clicked += confirm;
 
-            fighterImage.style.opacity = brightness;
-            Image targetImage = root.Q<Image>("target-image");
-            targetImage.style.opacity = brightness;
-            ShowImage(targetImage, target, TargetCrop);
-
-            VisualElement grid = root.Q("roster");
+            grid = root.Q("roster");
             grid.Clear();
             tiles = new Button[roster.Length];
             for (int i = 0; i < roster.Length; i++)
@@ -52,8 +70,6 @@ namespace Webbox.Training
                 if (playable)
                 {
                     Sprite portrait = roster[i].Portrait;
-                    image.style.opacity = brightness;
-                    image.EnableInClassList("portrait", portrait != null);
                     ShowImage(image, portrait != null ? portrait : roster[i].IdlePose,
                         portrait != null ? AvatarCrop : SpriteCrop);
                     tile.tooltip = roster[i].DisplayName;
@@ -68,21 +84,40 @@ namespace Webbox.Training
         internal void SetVisible(bool visible) =>
             root.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
 
-        internal void ShowSelection(string map, FighterSpritePack fighter, int selected)
+        internal void ShowSelection(string map, FighterSpritePack[] roster, int first, int second, int scrollTo)
         {
             mapName.text = map;
-            fighterName.text = fighter.DisplayName;
-            fighterBio.text = fighter.Biography;
-            fighterBio.style.display = string.IsNullOrWhiteSpace(fighter.Biography) ? DisplayStyle.None : DisplayStyle.Flex;
+            ShowFighter(fighterImage, fighterName, fighterBio, roster[first]);
+            bool multiplayer = second >= 0;
+            opponentPanel.EnableInClassList("opponent-player", multiplayer);
+            confirmButton.text = multiplayer ? "回车   开始" : "回车   开始训练";
+            if (multiplayer)
+                ShowFighter(opponentImage, opponentName, opponentBio, roster[second]);
+            else
+            {
+                opponentName.text = "训练靶";
+                opponentBio.style.display = DisplayStyle.None;
+                ShowImage(opponentImage, target, TargetCrop);
+            }
+
+            for (int i = 0; i < tiles.Length; i++)
+            {
+                tiles[i].EnableInClassList("selected", i == first);
+                tiles[i].EnableInClassList("selected-p2", i == second);
+            }
+            // Wait for the visible panel to finish layout before scrolling to its current selection.
+            Button selectedTile = tiles[scrollTo];
+            rosterScroll.schedule.Execute(() => rosterScroll.ScrollTo(selectedTile));
+        }
+
+        private static void ShowFighter(Image image, Label name, Label bio, FighterSpritePack fighter)
+        {
+            name.text = fighter.DisplayName;
+            bio.text = fighter.Biography;
+            bio.style.display = string.IsNullOrWhiteSpace(bio.text) ? DisplayStyle.None : DisplayStyle.Flex;
 
             Sprite avatar = fighter.Portrait;
-            fighterImage.EnableInClassList("portrait", avatar != null);
-            ShowImage(fighterImage, avatar != null ? avatar : fighter.IdlePose, avatar != null ? FullFrame : SpriteCrop);
-            for (int i = 0; i < tiles.Length; i++)
-                tiles[i].EnableInClassList("selected", i == selected);
-            // Wait for the visible panel to finish layout before scrolling to its current selection.
-            Button selectedTile = tiles[selected];
-            rosterScroll.schedule.Execute(() => rosterScroll.ScrollTo(selectedTile));
+            ShowImage(image, avatar != null ? avatar : fighter.IdlePose, avatar != null ? FullFrame : SpriteCrop);
         }
 
         private static void ShowImage(Image image, Sprite sprite, Rect crop)

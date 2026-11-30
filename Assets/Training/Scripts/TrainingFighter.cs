@@ -7,7 +7,8 @@ namespace Webbox.Training
         Rect Hurtbox { get; }
         int Health { get; }
         int MaxHealth { get; }
-        void TakeHit(int amount, int attackDirection, bool heavy = false);
+        bool CanBeThrown { get; }
+        bool ReceiveAttack(int damage, FighterSpritePack.AttackLevel level, int attackDirection);
     }
 
     public sealed class TrainingFighter : MonoBehaviour, ITrainingHitTarget
@@ -16,7 +17,7 @@ namespace Webbox.Training
         public enum PunchKind
         {
             None, LowPunch, HighPunch, LowKick, HighKick, CrouchPunch, Uppercut,
-            Sweep, Roundhouse, JumpPunch, JumpKick, Signature
+            Sweep, Roundhouse, JumpPunch, JumpKick, Signature, CrouchLowKick, CrouchHighKick, Throw
         }
 
         public enum AttackButton { None, LP, HP, LK, HK }
@@ -24,6 +25,10 @@ namespace Webbox.Training
 
         private enum CommandProgress { None, Down, Forward }
         private const float CrouchPoseSeconds = 0.09f;
+        private const float ThrowRange = 0.86f;
+        private const float ThrowReactionSeconds = .35f;
+        internal const float BlockReactionSeconds = .12f;
+        internal static readonly Color BlockFlash = new Color(.58f, .8f, 1f);
 
         [Header("Movement")]
         [SerializeField, Min(0f)] private float moveSpeed = 4.2f;
@@ -45,6 +50,11 @@ namespace Webbox.Training
         private Color baseColor;
         private const float HitFlashSeconds = 0.15f;
         private float hitFlashTime;
+        private float reactionTime;
+        private bool thrown;
+        private Color impactColor;
+        private Vector3 throwStart;
+        private int throwDirection;
         private FighterSpritePack.Move punch;
         private CommandProgress command;
         private float commandTime;
@@ -66,8 +76,11 @@ namespace Webbox.Training
         public int Facing => facing;
         public int MaxHealth => 100;
         public int Health { get; private set; }
+        private bool IsCrouched => CurrentStance is Stance.Crouch or Stance.CrouchGuard;
+        public bool CanBeThrown => !IsCrouched && CurrentStance != Stance.Jump && reactionTime <= 0f;
+        internal bool IsThrown => thrown;
         public Rect Hurtbox => new Rect(transform.position.x - bodyHalfWidth, transform.position.y + 0.1f,
-            bodyHalfWidth * 2f, CurrentStance is Stance.Crouch or Stance.CrouchGuard ? 1.12f : 2.05f);
+            bodyHalfWidth * 2f, IsCrouched ? 1.12f : 2.05f);
         public Rect Hitbox => new Rect(
             (Vector2)transform.position + new Vector2(facing * punch.offset.x, punch.offset.y) - punch.size / 2f,
             punch.size);
@@ -105,7 +118,8 @@ namespace Webbox.Training
             command = CommandProgress.None;
             previousDirection = 0;
             previousDown = false;
-            hitFlashTime = 0f;
+            hitFlashTime = reactionTime = 0f;
+            thrown = false;
             Health = MaxHealth;
             artwork.color = baseColor;
             landed = false;
@@ -116,11 +130,37 @@ namespace Webbox.Training
             UpdateSprite();
         }
 
-        public void TakeHit(int amount, int attackDirection, bool heavy = false)
+        internal static bool BlocksAttack(Stance stance, FighterSpritePack.AttackLevel level) => stance switch
         {
-            Health = Mathf.Max(0, Health - amount);
+            Stance.Guard => level is not (FighterSpritePack.AttackLevel.Low or FighterSpritePack.AttackLevel.Throw),
+            Stance.CrouchGuard => level is not (FighterSpritePack.AttackLevel.BreakCrouch or FighterSpritePack.AttackLevel.Throw),
+            _ => false
+        };
+
+        public bool ReceiveAttack(int damage, FighterSpritePack.AttackLevel level, int attackDirection)
+        {
+            bool blocked = BlocksAttack(CurrentStance, level);
+            Health = Mathf.Max(0, Health - (blocked ? damage / 5 : damage));
+            impactColor = blocked ? BlockFlash : new Color(1f, .54f, .33f);
             hitFlashTime = HitFlashSeconds;
-            artwork.color = new Color(1f, 0.54f, 0.33f);
+            artwork.color = impactColor;
+            LastResult = blocked ? "BLOCK" : "HURT";
+            if (blocked)
+                reactionTime = BlockReactionSeconds;
+            else if (level == FighterSpritePack.AttackLevel.Throw)
+            {
+                thrown = true;
+                throwStart = transform.position;
+                throwDirection = attackDirection;
+                reactionTime = ThrowReactionSeconds;
+                hitStopTime = 0f;
+                Phase = PunchPhase.Ready;
+                CurrentPunch = PunchKind.None;
+                command = CommandProgress.None;
+                SetStance(Stance.Idle, 0f);
+            }
+            UpdateSprite();
+            return blocked;
         }
 
         public void Step(float deltaTime, int direction, AttackButton attack, bool jumpPressed,
@@ -133,7 +173,24 @@ namespace Webbox.Training
             if (hitFlashTime > 0f)
             {
                 hitFlashTime = Mathf.Max(0f, hitFlashTime - deltaTime);
-                artwork.color = Color.Lerp(baseColor, new Color(1f, 0.54f, 0.33f), hitFlashTime / HitFlashSeconds);
+                artwork.color = Color.Lerp(baseColor, impactColor, hitFlashTime / HitFlashSeconds);
+            }
+
+            if (reactionTime > 0f)
+            {
+                reactionTime = Mathf.Max(0f, reactionTime - deltaTime);
+                if (thrown)
+                {
+                    float progress = 1f - reactionTime / ThrowReactionSeconds;
+                    float x = Mathf.Clamp(throwStart.x + throwDirection * progress * 1.25f,
+                        leftEdge + bodyHalfWidth, rightEdge - bodyHalfWidth);
+                    transform.position = new Vector3(x, spawnPosition.y + 2.2f * progress * (1f - progress), spawnPosition.z);
+                    thrown = reactionTime > 0f;
+                    if (!thrown)
+                        SetStance(Stance.Land, 0f);
+                }
+                UpdateSprite();
+                return;
             }
 
             if (Phase != PunchPhase.Ready)
@@ -147,7 +204,7 @@ namespace Webbox.Training
                 if (CurrentStance != Stance.Jump)
                     FaceTarget(target);
                 PunchKind move = ResolveInput(deltaTime, direction, directionPressed, downPressed, attack,
-                    crouchHeld, guardHeld);
+                    crouchHeld, guardHeld, target);
                 if (move != PunchKind.None && spritePack != null)
                     StartPunch(move);
                 else
@@ -171,7 +228,7 @@ namespace Webbox.Training
         }
 
         private PunchKind ResolveInput(float deltaTime, int direction, bool directionPressed, bool downPressed,
-            AttackButton attack, bool down, bool guard)
+            AttackButton attack, bool down, bool guard, ITrainingHitTarget target)
         {
             if (guard || CurrentStance == Stance.Land)
             {
@@ -196,33 +253,30 @@ namespace Webbox.Training
             // An attack uses the sequence completed on earlier frames, never the directions in its own frame.
             if (attack != AttackButton.None)
             {
-                bool signatureReady = command == CommandProgress.Forward && !downPressed &&
+                bool signatureReady = command == CommandProgress.Forward && !down &&
                     direction != -facing;
                 command = CommandProgress.None;
                 if (signatureReady && attack == AttackButton.LP)
                     return PunchKind.Signature;
-                if (down && attack is AttackButton.LP or AttackButton.HP)
+                if (down)
                     return attack switch
                     {
                         AttackButton.LP => PunchKind.CrouchPunch,
                         AttackButton.HP => PunchKind.Uppercut,
+                        AttackButton.LK when spritePack?.HasCrouchLowKick == true => PunchKind.CrouchLowKick,
+                        AttackButton.HK when spritePack?.HasCrouchHighKick == true => PunchKind.CrouchHighKick,
                         _ => PunchKind.None
                     };
-                if (direction == -facing)
-                    return attack switch
-                    {
-                        AttackButton.LK => PunchKind.Sweep,
-                        AttackButton.HK => PunchKind.Roundhouse,
-                        _ => PunchKind.None
-                    };
-                if (down || direction != 0)
-                    return PunchKind.None;
+                if (direction == facing && attack == AttackButton.LP && spritePack != null &&
+                    spritePack.HasThrow && InThrowRange(target))
+                    return PunchKind.Throw;
+                bool back = direction == -facing;
                 return attack switch
                 {
                     AttackButton.LP => PunchKind.LowPunch,
                     AttackButton.HP => PunchKind.HighPunch,
-                    AttackButton.LK => PunchKind.LowKick,
-                    _ => PunchKind.HighKick
+                    AttackButton.LK => back ? PunchKind.Sweep : PunchKind.LowKick,
+                    _ => back ? PunchKind.Roundhouse : PunchKind.HighKick
                 };
             }
 
@@ -233,7 +287,7 @@ namespace Webbox.Training
             }
             else if (directionPressed)
             {
-                command = command == CommandProgress.Down && direction == facing && !downPressed
+                command = command == CommandProgress.Down && direction == facing && !down
                     ? CommandProgress.Forward : CommandProgress.None;
             }
             return PunchKind.None;
@@ -308,11 +362,20 @@ namespace Webbox.Training
             punch = spritePack.GetMove(kind);
             punch.offset.y += spritePack.GetHitHeightOffset(kind);
             if (CurrentStance != Stance.Jump)
-                SetStance(kind is PunchKind.CrouchPunch or PunchKind.Sweep ? Stance.Crouch : Stance.Idle, 0f);
+                SetStance(kind is PunchKind.CrouchPunch or PunchKind.Sweep or PunchKind.CrouchLowKick or
+                    PunchKind.CrouchHighKick ? Stance.Crouch : Stance.Idle, 0f);
             punchTime = 0f;
             landed = false;
             LastResult = "";
             Phase = PunchPhase.Windup;
+        }
+
+        private bool InThrowRange(ITrainingHitTarget target)
+        {
+            if (target == null || !target.CanBeThrown)
+                return false;
+            float ahead = (target.Hurtbox.center.x - transform.position.x) * facing;
+            return ahead >= 0f && ahead <= ThrowRange;
         }
 
         private void AdvancePunch(float deltaTime, ITrainingHitTarget target)
@@ -329,11 +392,12 @@ namespace Webbox.Training
             float activeEnd = punch.windup + punch.active;
             float next = punchTime + deltaTime;
             // Check the interval even when a slow frame skips past the active pose.
-            if (target != null && !landed && punchTime < activeEnd && next >= punch.windup && Hitbox.Overlaps(target.Hurtbox))
+            if (target != null && !landed && punchTime < activeEnd && next >= punch.windup &&
+                (CurrentPunch == PunchKind.Throw ? InThrowRange(target) : Hitbox.Overlaps(target.Hurtbox)))
             {
-                target.TakeHit(punch.damage, facing, punch.damage >= 17);
+                bool blocked = target.ReceiveAttack(punch.damage, punch.level, facing);
                 landed = true;
-                LastResult = "HIT";
+                LastResult = blocked ? "BLOCK" : "HIT";
                 if (punch.hitStop > 0f)
                 {
                     punchTime = Mathf.Max(punchTime, punch.windup);
@@ -350,7 +414,8 @@ namespace Webbox.Training
                 Phase = PunchPhase.Active;
             else
             {
-                LastResult = landed ? "HIT" : "MISS";
+                if (!landed)
+                    LastResult = "MISS";
                 Phase = next < activeEnd + punch.recovery ? PunchPhase.Recovery : PunchPhase.Ready;
             }
         }
@@ -388,12 +453,14 @@ namespace Webbox.Training
                 ? frames[Mathf.Clamp(Mathf.FloorToInt(frame), 0, frames.Length - 1)]
                 : null;
             Sprite idlePose = spritePack?.IdlePose;
+            if (thrown && spritePack?.ThrowReaction != null)
+                sprite = spritePack.ThrowReaction;
             artwork.sprite = sprite ? sprite : idlePose ? idlePose : fallbackSprite;
             artwork.flipX = facing < 0;
 
             if (airShadow != null)
             {
-                airShadow.enabled = CurrentStance == Stance.Jump;
+                airShadow.enabled = CurrentStance == Stance.Jump || thrown;
                 airShadow.transform.localPosition = Vector3.down * (transform.position.y - spawnPosition.y);
                 airShadow.flipX = artwork.flipX;
             }

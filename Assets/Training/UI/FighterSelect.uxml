@@ -11,7 +11,7 @@
                 <ui:VisualElement name="fighter-panel" class="preview-panel fighter-panel">
                     <ui:VisualElement name="fighter-image-area" class="preview-image-area">
                         <ui:Image name="fighter-image" class="preview-image portrait" style="--unity-image: url(&quot;project://database/Assets/Training/Art/PhotoFighter/TheoPortrait.jpg?fileID=21300000&amp;guid=fbc1681aafbd467a8ea814de5fe9d1de&amp;type=3#TheoPortrait&quot;);"/>
-                        <ui:Label name="player-badge" text="玩家一" class="player-badge"/>
+                        <ui:Label name="player-badge" text="P1" class="player-badge"/>
                     </ui:VisualElement>
                     <ui:VisualElement class="preview-caption">
                         <ui:Label name="fighter-name" text="Theo" class="fighter-name"/>
@@ -21,9 +21,11 @@
                 <ui:VisualElement name="target-panel" class="preview-panel target-panel">
                     <ui:VisualElement name="target-image-area" class="preview-image-area">
                         <ui:Image name="target-image" class="preview-image" style="--unity-image: url(&quot;project://database/Assets/Training/Art/Target.png?fileID=21300000&amp;guid=90f1f8da204504aa6a7af5dc2aeeca59&amp;type=3#Target&quot;);"/>
+                        <ui:Label name="opponent-badge" text="P2" class="player-badge opponent-badge"/>
                     </ui:VisualElement>
                     <ui:VisualElement class="preview-caption">
                         <ui:Label name="target-name" text="训练靶" class="target-name"/>
+                        <ui:Label name="opponent-bio" class="fighter-bio opponent-bio"/>
                     </ui:VisualElement>
                 </ui:VisualElement>
             </ui:VisualElement>

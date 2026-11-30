@@ -243,3 +243,58 @@ MonoBehaviour:
     recoveryFrames:
     - {fileID: 21300000, guid: f90ccfa04678476396b2714691bfdcd9, type: 3}
     - {fileID: 21300000, guid: 4d550098cddc4834bd3f74c3f633c9f9, type: 3}
+  crouchLowKick:
+    level: 2
+    windup: 0.16
+    active: 0.1
+    recovery: 0.22
+    damage: 11
+    hitStop: 0.035
+    offset: {x: 1.12, y: 0.32}
+    size: {x: 1.02, y: 0.39}
+    windupFrames:
+    - {fileID: 21300000, guid: 3bafcbc676a94bb1ab8f5f6926b29ce4, type: 3}
+    - {fileID: 21300000, guid: a415e35153384eaab8774c84413a0e4b, type: 3}
+    activeFrames:
+    - {fileID: 21300000, guid: fcf7c7c8a3df43a696cb5feafd4d597f, type: 3}
+    recoveryFrames:
+    - {fileID: 21300000, guid: 4a0016cd751d459cad25371987066ffa, type: 3}
+    - {fileID: 21300000, guid: f912e2f17f004a79af88ad8c0db29502, type: 3}
+    - {fileID: 21300000, guid: 3bafcbc676a94bb1ab8f5f6926b29ce4, type: 3}
+  crouchHighKick:
+    level: 1
+    windup: 0.19
+    active: 0.1
+    recovery: 0.25
+    damage: 14
+    hitStop: 0.035
+    offset: {x: 1.05, y: 1.18}
+    size: {x: 0.99, y: 0.56}
+    windupFrames:
+    - {fileID: 21300000, guid: 3bafcbc676a94bb1ab8f5f6926b29ce4, type: 3}
+    - {fileID: 21300000, guid: 91765bdf46604682b3c66d4e2c575af1, type: 3}
+    activeFrames:
+    - {fileID: 21300000, guid: c90f2c0830064f85890c750b786c0a81, type: 3}
+    recoveryFrames:
+    - {fileID: 21300000, guid: e019f0af8c2c47369c3058551f21ca03, type: 3}
+    - {fileID: 21300000, guid: e1b0890138bd4b6c863111a6b3f7aca5, type: 3}
+    - {fileID: 21300000, guid: 3bafcbc676a94bb1ab8f5f6926b29ce4, type: 3}
+  closeThrow:
+    level: 4
+    windup: 0.11
+    active: 0.09
+    recovery: 0.29
+    damage: 18
+    hitStop: 0.045
+    offset: {x: 0.43, y: 1.2}
+    size: {x: 0.86, y: 1}
+    windupFrames:
+    - {fileID: 21300000, guid: 960fd1e3223d4c51b94c52b24f490368, type: 3}
+    activeFrames:
+    - {fileID: 21300000, guid: 7b55b7a7d05d41489c30eb0ad776b5ec, type: 3}
+    - {fileID: 21300000, guid: 290b8cb530dc42dfb24ea3768828ce24, type: 3}
+    recoveryFrames:
+    - {fileID: 21300000, guid: 290b8cb530dc42dfb24ea3768828ce24, type: 3}
+    - {fileID: 21300000, guid: 57759f4f723743fd9149913fc82faf41, type: 3}
+    - {fileID: 21300000, guid: 4d550098cddc4834bd3f74c3f633c9f9, type: 3}
+  throwReaction: {fileID: 21300000, guid: 8451007700f04d389097d7e4212bfc2f, type: 3}
