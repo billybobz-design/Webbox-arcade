@@ -39,7 +39,7 @@ namespace Webbox.Training
         internal FighterSelectView(VisualElement root, VisualTreeAsset tileTemplate, FighterSpritePack[] roster,
             Sprite target, Action<int> choose, Action back, Action confirm)
         {
-            this.root = root;
+            this.root = root.Q("fighter-select");
             this.target = target;
             mapName = root.Q<Label>("map-name");
             fighterName = root.Q<Label>("fighter-name");

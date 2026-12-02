@@ -1,0 +1,192 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ad042d9ad6be49dcb8a6935730f66a24, type: 3}
+  m_Name: NewFighterTemplate
+  m_EditorClassIdentifier: Assembly-CSharp::Webbox.Training.FighterSpritePack
+  displayName: 
+  portrait: {fileID: 0}
+  biography: 
+  hitHeightOffsets: {x: 0, y: 0, z: 0}
+  idleFrames: []
+  walkFrames: []
+  guardFrames: []
+  crouchFrames: []
+  jumpFrames: []
+  landFrames: []
+  airShadow: {fileID: 0}
+  windupFrames: []
+  activeFrames: []
+  recoveryFrames: []
+  hookWindupFrames: []
+  hookActiveFrames: []
+  hookRecoveryFrames: []
+  heavyWindupFrames: []
+  heavyActiveFrames: []
+  heavyRecoveryFrames: []
+  crouchGuardFrames: []
+  lowPunch:
+    level: 1
+    windup: 0.08
+    active: 0.12
+    recovery: 0.15
+    damage: 10
+    hitStop: 0.035
+    offset: {x: 1.04, y: 1.55}
+    size: {x: 0.88, y: 0.46}
+    windupFrames: []
+    activeFrames: []
+    recoveryFrames: []
+  highPunch:
+    level: 0
+    windup: 0.13
+    active: 0.1
+    recovery: 0.2
+    damage: 17
+    hitStop: 0.035
+    offset: {x: 1.13, y: 1.67}
+    size: {x: 0.87, y: 0.57}
+    windupFrames: []
+    activeFrames: []
+    recoveryFrames: []
+  lowKick:
+    level: 2
+    windup: 0.1
+    active: 0.1
+    recovery: 0.21
+    damage: 12
+    hitStop: 0.035
+    offset: {x: 1.16, y: 0.55}
+    size: {x: 0.94, y: 0.4}
+    windupFrames: []
+    activeFrames: []
+    recoveryFrames: []
+  highKick:
+    level: 0
+    windup: 0.14
+    active: 0.1
+    recovery: 0.23
+    damage: 18
+    hitStop: 0.035
+    offset: {x: 1.24, y: 1.43}
+    size: {x: 1.01, y: 0.52}
+    windupFrames: []
+    activeFrames: []
+    recoveryFrames: []
+  crouchPunch:
+    level: 1
+    windup: 0.08
+    active: 0.1
+    recovery: 0.17
+    damage: 9
+    hitStop: 0.035
+    offset: {x: 0.92, y: 0.92}
+    size: {x: 0.77, y: 0.42}
+    windupFrames: []
+    activeFrames: []
+    recoveryFrames: []
+  uppercut:
+    level: 0
+    windup: 0.12
+    active: 0.09
+    recovery: 0.27
+    damage: 22
+    hitStop: 0.035
+    offset: {x: 0.87, y: 1.63}
+    size: {x: 0.68, y: 1.05}
+    windupFrames: []
+    activeFrames: []
+    recoveryFrames: []
+  sweep:
+    level: 2
+    windup: 0.14
+    active: 0.11
+    recovery: 0.26
+    damage: 16
+    hitStop: 0.035
+    offset: {x: 1.22, y: 0.29}
+    size: {x: 1.08, y: 0.45}
+    windupFrames: []
+    activeFrames: []
+    recoveryFrames: []
+  roundhouse:
+    level: 3
+    windup: 0.16
+    active: 0.1
+    recovery: 0.26
+    damage: 21
+    hitStop: 0.035
+    offset: {x: 1.2, y: 1.4}
+    size: {x: 1.06, y: 0.66}
+    windupFrames: []
+    activeFrames: []
+    recoveryFrames: []
+  jumpPunch:
+    level: 0
+    windup: 0.06
+    active: 0.13
+    recovery: 0.14
+    damage: 12
+    hitStop: 0.035
+    offset: {x: 0.96, y: 1.04}
+    size: {x: 0.81, y: 0.66}
+    windupFrames: []
+    activeFrames: []
+    recoveryFrames: []
+  jumpKick:
+    level: 3
+    windup: 0.07
+    active: 0.14
+    recovery: 0.16
+    damage: 16
+    hitStop: 0.035
+    offset: {x: 1.18, y: 0.75}
+    size: {x: 1.03, y: 0.66}
+    windupFrames: []
+    activeFrames: []
+    recoveryFrames: []
+  crouchLowKick:
+    level: 2
+    windup: 0.16
+    active: 0.1
+    recovery: 0.22
+    damage: 11
+    hitStop: 0.035
+    offset: {x: 1.12, y: 0.32}
+    size: {x: 1.02, y: 0.39}
+    windupFrames: []
+    activeFrames: []
+    recoveryFrames: []
+  crouchHighKick:
+    level: 1
+    windup: 0.19
+    active: 0.1
+    recovery: 0.25
+    damage: 14
+    hitStop: 0.035
+    offset: {x: 1.05, y: 1.18}
+    size: {x: 0.99, y: 0.56}
+    windupFrames: []
+    activeFrames: []
+    recoveryFrames: []
+  closeThrow:
+    level: 4
+    windup: 0.11
+    active: 0.09
+    recovery: 0.29
+    damage: 18
+    hitStop: 0.045
+    offset: {x: 0.45, y: 1.2}
+    size: {x: 0.9, y: 1}
+    windupFrames: []
+    activeFrames: []
+    recoveryFrames: []
+  throwReaction: {fileID: 0}

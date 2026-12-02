@@ -9,3 +9,5 @@
 *.csproj
 *.sln
 .DS_Store
+
+__pycache__/

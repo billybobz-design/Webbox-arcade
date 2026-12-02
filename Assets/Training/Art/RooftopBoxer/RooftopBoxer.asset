@@ -65,7 +65,6 @@ MonoBehaviour:
   airShadow: {fileID: 21300000, guid: cfc3d732a4f84a41b71d90e54655d6d7, type: 3}
   crouchGuardFrames:
   - {fileID: 21300000, guid: dd60d3ec92114d17bcb35a0401c0f425, type: 3}
-  signatureWindow: 0.45
   lowPunch:
     level: 1
     windup: .08
@@ -210,18 +209,3 @@ MonoBehaviour:
     - {fileID: 21300000, guid: bda32150291e404baec52e830ad9170d, type: 3}
     recoveryFrames:
     - {fileID: 21300000, guid: 2c23d318ff5a424ab0ee9cb5fcdffd61, type: 3}
-  signature:
-    level: 1
-    windup: .14
-    active: .15
-    recovery: .24
-    damage: 25
-    hitStop: .075
-    offset: {x: 1.35, y: 1.33}
-    size: {x: 1.22, y: .75}
-    windupFrames:
-    - {fileID: 21300000, guid: a391afa324354581b576204a54dcf02a, type: 3}
-    activeFrames:
-    - {fileID: 21300000, guid: 7ecf9943d6934aba85f3c7d70e4a1cfe, type: 3}
-    recoveryFrames:
-    - {fileID: 21300000, guid: 840c03008c414052a3a53354a94ecaf9, type: 3}

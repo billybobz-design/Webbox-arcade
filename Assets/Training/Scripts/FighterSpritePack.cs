@@ -13,6 +13,7 @@ namespace Webbox.Training
         private Vector3 hitHeightOffsets;
 
         [Header("Stances · face right, pivot at feet")]
+        [SerializeField, Min(0.01f)] private float artworkScale = 1f;
         [SerializeField] private Sprite[] idleFrames;
         [SerializeField] private Sprite[] walkFrames;
         [SerializeField] private Sprite[] guardFrames;
@@ -20,6 +21,10 @@ namespace Webbox.Training
         [SerializeField] private Sprite[] jumpFrames;
         [SerializeField] private Sprite[] landFrames;
         [SerializeField] private Sprite airShadow;
+
+        [Header("Knockout · face right, anchor at ground level")]
+        [SerializeField] private Sprite[] knockoutFrames;
+        [SerializeField] private Sprite[] riseFrames;
 
         [Header("Light punch")]
         [SerializeField] private Sprite[] windupFrames;
@@ -70,7 +75,6 @@ namespace Webbox.Training
 
         [Header("Arcade move set")]
         [SerializeField] private Sprite[] crouchGuardFrames;
-        [SerializeField, Min(0.05f)] private float signatureWindow = 0.45f;
         [SerializeField] private Move lowPunch = new(AttackLevel.Mid, .08f, .12f, .15f, 10, 1.04f, 1.55f, .88f, .46f);
         [SerializeField] private Move highPunch = new(AttackLevel.High, .13f, .10f, .20f, 17, 1.13f, 1.67f, .87f, .57f);
         [SerializeField] private Move lowKick = new(AttackLevel.Low, .10f, .10f, .21f, 12, 1.16f, .55f, .94f, .40f);
@@ -81,13 +85,17 @@ namespace Webbox.Training
         [SerializeField] private Move roundhouse = new(AttackLevel.BreakCrouch, .16f, .10f, .26f, 21, 1.20f, 1.40f, 1.06f, .66f);
         [SerializeField] private Move jumpPunch = new(AttackLevel.High, .06f, .13f, .14f, 12, .96f, 1.04f, .81f, .66f);
         [SerializeField] private Move jumpKick = new(AttackLevel.BreakCrouch, .07f, .14f, .16f, 16, 1.18f, .75f, 1.03f, .66f);
-        [SerializeField] private Move signature = new(AttackLevel.Mid, .14f, .15f, .24f, 25, 1.35f, 1.33f, 1.22f, .75f, .075f);
         [SerializeField] private Move crouchLowKick = new(AttackLevel.Low, .16f, .10f, .22f, 11, 1.12f, .32f, 1.02f, .39f);
         [SerializeField] private Move crouchHighKick = new(AttackLevel.Mid, .19f, .10f, .25f, 14, 1.05f, 1.18f, .99f, .56f);
         [SerializeField] private Move closeThrow = new(AttackLevel.Throw, .11f, .09f, .29f, 18, .45f, 1.2f, .9f, 1f, .045f);
         [SerializeField] private Sprite throwReaction;
-
-        internal float SignatureWindow => signatureWindow;
+        [Header("Waist hold")]
+        [SerializeField] private Move waistHold = new(AttackLevel.Throw, .16f, .12f, .27f, 4, .45f, 1.05f, .9f, .55f, 0f);
+        [SerializeField] private Sprite[] waistHoldCrossFrames;
+        [SerializeField] private Sprite[] waistHoldLoopFrames;
+        [SerializeField, Tooltip("Near arm bounds in pixels from the bottom-left of each hold frame.")]
+        private Rect waistHoldNearArm;
+        [SerializeField] private Sprite waistHeldPose;
 
         internal Move GetMove(TrainingFighter.PunchKind kind) => kind switch
         {
@@ -100,17 +108,21 @@ namespace Webbox.Training
             TrainingFighter.PunchKind.Roundhouse => roundhouse,
             TrainingFighter.PunchKind.JumpPunch => jumpPunch,
             TrainingFighter.PunchKind.JumpKick => jumpKick,
-            TrainingFighter.PunchKind.Signature => signature,
             TrainingFighter.PunchKind.CrouchLowKick => crouchLowKick,
             TrainingFighter.PunchKind.CrouchHighKick => crouchHighKick,
             TrainingFighter.PunchKind.Throw => closeThrow,
+            TrainingFighter.PunchKind.WaistHold => waistHold,
             _ => lowPunch
         };
 
+        internal float ArtworkScale => artworkScale;
         internal Sprite IdlePose => idleFrames != null && idleFrames.Length > 0 ? idleFrames[0] : null;
         internal Sprite AirShadow => airShadow;
         internal Sprite ThrowReaction => throwReaction;
+        internal Rect WaistHoldNearArm => waistHoldNearArm;
+        internal Sprite WaistHeldPose => waistHeldPose;
         internal bool HasThrow => closeThrow.activeFrames?.Length > 0;
+        internal bool HasWaistHold => waistHoldLoopFrames?.Length > 0;
         internal bool HasCrouchLowKick => crouchLowKick.activeFrames?.Length > 0;
         internal bool HasCrouchHighKick => crouchHighKick.activeFrames?.Length > 0;
         internal string DisplayName => string.IsNullOrWhiteSpace(displayName) ? name : displayName;
@@ -128,21 +140,29 @@ namespace Webbox.Training
         internal Sprite[] GetStanceFrames(TrainingFighter.Stance stance) => stance switch
         {
             TrainingFighter.Stance.Walk => walkFrames,
-            TrainingFighter.Stance.Guard => guardFrames,
+            TrainingFighter.Stance.Guard or TrainingFighter.Stance.Held => guardFrames,
             TrainingFighter.Stance.CrouchGuard => crouchGuardFrames?.Length > 0 ? crouchGuardFrames : crouchFrames,
             TrainingFighter.Stance.Crouch => crouchFrames,
             TrainingFighter.Stance.Jump => jumpFrames,
             TrainingFighter.Stance.Land => landFrames,
+            TrainingFighter.Stance.Knockout => knockoutFrames,
+            TrainingFighter.Stance.Rise => riseFrames,
             _ => idleFrames
         };
 
         internal Sprite[] GetPunchFrames(TrainingFighter.PunchKind kind, TrainingFighter.PunchPhase phase)
         {
+            if (phase == TrainingFighter.PunchPhase.Crossing && waistHoldCrossFrames?.Length > 0)
+                return waistHoldCrossFrames;
+            if (phase == TrainingFighter.PunchPhase.Holding)
+                return waistHoldLoopFrames;
+
             Move move = GetMove(kind);
             Sprite[] custom = phase switch
             {
                 TrainingFighter.PunchPhase.Windup => move.windupFrames,
                 TrainingFighter.PunchPhase.Active => move.activeFrames,
+                TrainingFighter.PunchPhase.Crossing => move.activeFrames,
                 _ => move.recoveryFrames
             };
             if (custom?.Length > 0)

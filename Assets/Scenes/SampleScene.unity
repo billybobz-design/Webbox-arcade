@@ -582,7 +582,7 @@ MonoBehaviour:
   rightBoundary: {fileID: 2069394124}
   selectableFighters:
   - {fileID: 11400000, guid: cfe31d8fc23049f399be5e8935efaf6e, type: 2}
-  - {fileID: 11400000, guid: 3807b09826d1443c58f8f71b398eebf8, type: 2}
+  - {fileID: 11400000, guid: 9cbc9036e3fc42c5bee951bbfbf2b706, type: 2}
   - {fileID: 11400000, guid: 138f51498c9264345b313d5619c971e4, type: 2}
   - {fileID: 11400000, guid: 8614f3c129fe34a998e30165bf328690, type: 2}
   - {fileID: 11400000, guid: 484e8ccc716db464e8c17c8d495eaf74, type: 2}
