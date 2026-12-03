@@ -16,15 +16,24 @@ MonoBehaviour:
   portrait: {fileID: 21300000, guid: fbc1681aafbd467a8ea814de5fe9d1de, type: 3}
   biography: NCPA唯一习武之人
   hitHeightOffsets: {x: 0.09, y: 0.13, z: 0.11}
+  windupOverride: 0.05
+  recoveryOverride: 0.05
   idleFrames:
   - {fileID: 21300000, guid: 927e834b9a464f01aab6fd0c0baafd1d, type: 3}
   - {fileID: 21300000, guid: 4d550098cddc4834bd3f74c3f633c9f9, type: 3}
   walkFrames:
-  - {fileID: 21300000, guid: 8debb8cccd154fe4990681189eefac8c, type: 3}
-  - {fileID: 21300000, guid: 5db2f2eb4619406199f9b2b657ea1d15, type: 3}
-  - {fileID: 21300000, guid: 303298bc06754b6ab33099e4bbf8596a, type: 3}
-  - {fileID: 21300000, guid: 4845c46b363047b7aa361b34eb96450d, type: 3}
-  - {fileID: 21300000, guid: 5db2f2eb4619406199f9b2b657ea1d15, type: 3}
+  - {fileID: 21300000, guid: b7a8dae708d5401e929124eab798b55f, type: 3}
+  - {fileID: 21300000, guid: 5f02fcf11115458ea2e4a6248b2fe086, type: 3}
+  - {fileID: 21300000, guid: 2efa4a88d4904c6ab5515a41d6a7ca67, type: 3}
+  - {fileID: 21300000, guid: 6ab89bcdc7934d9c890bce2e3408652b, type: 3}
+  - {fileID: 21300000, guid: 8c2949e015614478a0e31a3a169661c1, type: 3}
+  - {fileID: 21300000, guid: 7f74478205e64a8289faaf447e00bf58, type: 3}
+  - {fileID: 21300000, guid: f660098e14e743d9a8d289267041a19f, type: 3}
+  - {fileID: 21300000, guid: d86bc65fcf224e56bf206a13b63a942d, type: 3}
+  - {fileID: 21300000, guid: fe8ce65b5b2d4b89b73e8a483c3ab740, type: 3}
+  - {fileID: 21300000, guid: 5dbb8c2abf904ecdb4a7596c2a589763, type: 3}
+  walkFrameRateMultiplier: 2
+  reverseWalkWhenBacking: 1
   guardFrames:
   - {fileID: 21300000, guid: bc57c07ecf6a4f3b8310c5592dea86b3, type: 3}
   crouchFrames:

@@ -16,18 +16,24 @@ namespace Webbox.Training
         private readonly Label status;
         private readonly Label roomTitle;
         private readonly Label roomCode;
+        private readonly Label hostFighter;
+        private readonly Label guestFighter;
         private readonly Label guestStatus;
         private readonly Label mapStatus;
         private readonly Button mapButton;
+        private readonly Button fighterButton;
         private readonly Button readyButton;
         private readonly Button leaveButton;
         private readonly LanRoomClient client;
+        private readonly FighterSpritePack[] roster;
         private LanRoom[] visibleRooms;
         private bool previouslyPending;
 
-        internal LanLobbyView(VisualElement document, LanRoomClient client, Action back, Action chooseMap)
+        internal LanLobbyView(VisualElement document, LanRoomClient client, FighterSpritePack[] roster,
+            Action back, Action chooseMap, Action chooseFighter)
         {
             this.client = client;
+            this.roster = roster;
             page = AddElement(document, "lan-screen");
             var layout = AddElement(page, "lan-layout");
             browser = AddElement(layout, "lan-body");
@@ -55,21 +61,26 @@ namespace Webbox.Training
             var hostCard = AddElement(players, "lan-player");
             AddLabel(hostCard, "P1  房主", "lan-card-title");
             AddLabel(hostCard, "已加入", "lan-muted");
+            hostFighter = AddLabel(hostCard, "", "lan-accent");
             var guestCard = AddElement(players, "lan-player");
             guestCard.AddToClassList("lan-player-two");
             AddLabel(guestCard, "P2  玩家二", "lan-card-title");
             guestStatus = AddLabel(guestCard, "", "lan-muted");
+            guestFighter = AddLabel(guestCard, "", "lan-accent");
 
             var map = AddElement(lobby, "lan-map");
             mapStatus = AddLabel(map, "", "lan-card-title");
             mapButton = AddButton(map, "选择地图", chooseMap);
             var roomActions = AddElement(lobby, "lan-footer");
             leaveButton = AddButton(roomActions, "离开房间", client.Leave);
+            fighterButton = AddButton(roomActions, "选择角色", chooseFighter);
             readyButton = AddButton(roomActions, "准备", () =>
             {
+                if (client.Room == null)
+                    return;
                 if (client.IsHost)
                     client.StartMatch();
-                else if (client.Room != null)
+                else
                     client.SetReady(!client.Room.ready);
             }, true);
             status = AddLabel(layout, "", "lan-status");
@@ -99,14 +110,28 @@ namespace Webbox.Training
 
             roomTitle.text = room.name;
             roomCode.text = $"房间号  {room.id}";
+            int hostIndex = LanFighterSelection.FindInRoster(room.hostFighter, roster);
+            int guestIndex = LanFighterSelection.FindInRoster(room.guestFighter, roster);
+            hostFighter.text = FighterCaption(room.hostFighter, hostIndex);
+            guestFighter.text = room.occupied ? FighterCaption(room.guestFighter, guestIndex) : "";
             guestStatus.text = !room.occupied ? "等待玩家加入" : room.ready ? "已准备" : "等待准备";
             mapStatus.text = room.mapIndex < 0 ? "等待房主选图" : $"地图  {room.mapName}";
             mapButton.style.display = client.IsHost ? DisplayStyle.Flex : DisplayStyle.None;
             mapButton.SetEnabled(!pending);
             leaveButton.SetEnabled(!pending);
+            fighterButton.SetEnabled(!pending);
+            int ownIndex = client.IsHost ? hostIndex : guestIndex;
+            fighterButton.text = ownIndex >= 0 ? "更换角色" : "选择角色";
             readyButton.text = client.IsHost ? "开始对战" : room.ready ? "取消准备" : "准备";
-            readyButton.SetEnabled(!pending && room.mapIndex >= 0 &&
-                (!client.IsHost || (room.occupied && room.ready)));
+            bool lineupReady = room.occupied && room.mapIndex >= 0 && hostIndex >= 0 && guestIndex >= 0;
+            readyButton.SetEnabled(!pending && (client.IsHost ? lineupReady && room.ready : lineupReady || room.ready));
+        }
+
+        private string FighterCaption(LanFighterSelection choice, int index)
+        {
+            if (index >= 0)
+                return roster[index].DisplayName;
+            return string.IsNullOrEmpty(choice?.assetName) ? "未选角色" : "角色不可用，请使用同一版本";
         }
 
         private void UpdateCreate() =>

@@ -13,6 +13,8 @@ MonoBehaviour:
   m_Name: ALan
   m_EditorClassIdentifier: Assembly-CSharp::Webbox.Training.FighterSpritePack
   displayName: XYY
+  windupOverride: 0.05
+  recoveryOverride: 0.05
   portrait: {fileID: 21300000, guid: f6e4570e19c4426f82fb7db62381a2dc, type: 3}
   biography: 暴力耕锁
   hitHeightOffsets: {x: 0, y: 0, z: 0}
@@ -22,17 +24,30 @@ MonoBehaviour:
   - {fileID: 21300000, guid: 36bb1f6ed536442e99a7ef080d505175, type: 3}
   walkFrames:
   - {fileID: 21300000, guid: 5f0ee2c995ea4a329f4583d0d79c7324, type: 3}
+  - {fileID: 21300000, guid: 8e895f8f45484560a64647818c9b38ea, type: 3}
   - {fileID: 21300000, guid: 05c3f1d2f05e4279a7380bb2d8ce017d, type: 3}
+  - {fileID: 21300000, guid: ed7dae22949a4c31a39284bb3f6e15ba, type: 3}
   - {fileID: 21300000, guid: 0d5835e5dbe94edf9df7845dd6d2e037, type: 3}
+  - {fileID: 21300000, guid: 668290b482db43f4829136bb4d262c6f, type: 3}
   - {fileID: 21300000, guid: a5dee2fbb67e434786564b84c39c055a, type: 3}
+  - {fileID: 21300000, guid: a0f3df005bf0457289d873433eab0486, type: 3}
+  walkFrameRateMultiplier: 2
+  reverseWalkWhenBacking: 1
   guardFrames:
   - {fileID: 21300000, guid: e2318bc17bff4424911ac513058d265d, type: 3}
   crouchFrames:
+  - {fileID: 21300000, guid: ebb17538a19a4af7ba52fb65a2b21798, type: 3}
   - {fileID: 21300000, guid: 1d5e730e43cc4cccad7500a975672f5f, type: 3}
   jumpFrames:
+  - {fileID: 21300000, guid: 724a65b809fd4afd8fea969e9b68a466, type: 3}
   - {fileID: 21300000, guid: 21c6ef5157454fc28a35a70e89b8a8d3, type: 3}
+  - {fileID: 21300000, guid: 21c6ef5157454fc28a35a70e89b8a8d3, type: 3}
+  - {fileID: 21300000, guid: 21c6ef5157454fc28a35a70e89b8a8d3, type: 3}
+  - {fileID: 21300000, guid: 99385a6262c3464698cbd19cfa930a9e, type: 3}
   landFrames:
+  - {fileID: 21300000, guid: 99385a6262c3464698cbd19cfa930a9e, type: 3}
   - {fileID: 21300000, guid: 9dc10277590142a3bba54b0fb14ede96, type: 3}
+  - {fileID: 21300000, guid: 0ac255c7b09c47f39ac9324634fa6c1e, type: 3}
   airShadow: {fileID: 21300000, guid: cfc3d732a4f84a41b71d90e54655d6d7, type: 3}
   windupFrames: []
   activeFrames: []

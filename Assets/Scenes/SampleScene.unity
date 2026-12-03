@@ -583,7 +583,7 @@ MonoBehaviour:
   selectableFighters:
   - {fileID: 11400000, guid: cfe31d8fc23049f399be5e8935efaf6e, type: 2}
   - {fileID: 11400000, guid: 9cbc9036e3fc42c5bee951bbfbf2b706, type: 2}
-  - {fileID: 11400000, guid: 138f51498c9264345b313d5619c971e4, type: 2}
+  - {fileID: 11400000, guid: 51780c84cc1844b9b3a44e4e22a40311, type: 2}
   - {fileID: 11400000, guid: 8614f3c129fe34a998e30165bf328690, type: 2}
   - {fileID: 11400000, guid: 484e8ccc716db464e8c17c8d495eaf74, type: 2}
   - {fileID: 11400000, guid: 0c8bd2dba0b2c41dfae18d9e8492d867, type: 2}
@@ -601,6 +601,8 @@ MonoBehaviour:
     backdrop: {fileID: 21300000, guid: df549b75ac9d246358c3641da1baaff3, type: 3}
   - displayName: 校园广场
     backdrop: {fileID: 21300000, guid: 50cfaf1233104266aa7c0ccbc5d5d8dc, type: 3}
+  - displayName: 红砖庭院
+    backdrop: {fileID: 21300000, guid: c7115ca2db7144cb9476f3b77dd1ed3e, type: 3}
   uiFont: {fileID: 12800000, guid: 72438121b6cb4521b641d4f1c24469a2, type: 3}
 --- !u!4 &1001083478
 Transform:

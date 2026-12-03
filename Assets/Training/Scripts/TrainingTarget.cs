@@ -12,9 +12,12 @@ namespace Webbox.Training
         [SerializeField] private Vector2 hurtSize = new Vector2(1.02f, 1.98f);
 
         private Color baseColor;
+        private SpriteMotionBlur motionBlur;
         private Quaternion restRotation;
         private float flashTime;
         private float recoil;
+        private float pushSpeed;
+        private float pushTime;
         private Color impactColor;
         private Vector3 restPosition;
         private Vector3 spawnPosition;
@@ -68,17 +71,19 @@ namespace Webbox.Training
             restPosition = artwork.transform.localPosition;
             spawnPosition = transform.position;
             restRotation = artwork.transform.localRotation;
+            motionBlur = new SpriteMotionBlur(artwork);
             impact.enabled = false;
             ResetTarget();
         }
 
         public void ResetTarget()
         {
+            motionBlur?.Clear();
             heldBy?.ReleaseWaistHold();
             transform.position = spawnPosition;
             Health = MaxHealth;
             flashTime = 0f;
-            recoil = 0f;
+            recoil = pushTime = 0f;
             guard = TrainingFighter.Stance.Idle;
             probeIndex = 0;
             probeTime = 0f;
@@ -86,10 +91,16 @@ namespace Webbox.Training
             UpdateAppearance();
         }
 
-        private void OnDisable() => heldBy?.ReleaseWaistHold();
+        private void OnDisable()
+        {
+            motionBlur?.Clear();
+            heldBy?.ReleaseWaistHold();
+        }
+
+        internal void UpdateMotionBlur(bool visible, float deltaTime) => motionBlur?.Update(visible, deltaTime);
 
         public bool ReceiveAttack(int damage, FighterSpritePack.AttackLevel level, int attackDirection,
-            float hitStop = 0f, Vector2? contact = null)
+            float hitStop = 0f, Vector2? contact = null, float knockbackMultiplier = 1f)
         {
             bool blocked = TrainingFighter.BlocksAttack(guard, level);
             bool thrown = level == FighterSpritePack.AttackLevel.Throw;
@@ -98,6 +109,8 @@ namespace Webbox.Training
             flashTime = flashSeconds;
             impactColor = blocked ? TrainingFighter.BlockFlash : new Color(1f, .54f, .33f);
             recoil = attackDirection * (blocked ? 3f : thrown ? 25f : damage >= 17 ? 12f : 5f);
+            pushTime = !blocked && knockbackMultiplier > 1f ? .10f : 0f;
+            pushSpeed = attackDirection * 4.3f * knockbackMultiplier;
             feedback = new TrainingImpact
             {
                 position = contact ?? Hurtbox.center, intensity = 1f, blocked = blocked, heavy = damage >= 17 || thrown
@@ -139,7 +152,7 @@ namespace Webbox.Training
         {
             heldBy = holder;
             transform.position += Vector3.right * shiftX;
-            probeTime = flashTime = recoil = 0f;
+            probeTime = flashTime = recoil = pushTime = 0f;
             feedback = default;
             guard = TrainingFighter.Stance.Idle;
             UpdateAppearance();
@@ -160,8 +173,17 @@ namespace Webbox.Training
             UpdateAppearance();
         }
 
-        public void Step(float deltaTime, TrainingFighter fighter)
+        public void Step(float deltaTime, TrainingFighter fighter, float leftEdge, float rightEdge)
         {
+            if (pushTime > 0f)
+            {
+                float step = Mathf.Min(deltaTime, pushTime);
+                pushTime -= step;
+                Rect body = BodyBox;
+                float next = Mathf.Clamp(body.center.x + pushSpeed * step,
+                    leftEdge + body.width / 2f, rightEdge - body.width / 2f);
+                transform.position += Vector3.right * (next - body.center.x);
+            }
             if (probeTime > 0f)
             {
                 probeTime = Mathf.Max(0f, probeTime - deltaTime);

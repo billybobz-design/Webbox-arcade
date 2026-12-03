@@ -6,7 +6,7 @@ mergeInto(LibraryManager.library, {
         const action = UTF8ToString(actionPtr);
         const body = UTF8ToString(bodyPtr);
         const id = ++WebboxLan.next;
-        if (!/^(list|create|join|map|ready|start|lobby|leave|poll|sync)$/.test(action)) {
+        if (!/^(list|create|join|map|fighter|ready|start|lobby|leave|poll|sync)$/.test(action)) {
             WebboxLan.replies[id] = '';
             return id;
         }

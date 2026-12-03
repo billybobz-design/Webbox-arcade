@@ -21,7 +21,22 @@ namespace Webbox.Training
         public bool playing;
         public int mapIndex;
         public string mapName;
+        public LanFighterSelection hostFighter;
+        public LanFighterSelection guestFighter;
+        public int setupRevision;
         public int round;
+    }
+
+    [Serializable]
+    internal sealed class LanFighterSelection
+    {
+        public int index;
+        public string assetName;
+
+        internal static int FindInRoster(LanFighterSelection selection, FighterSpritePack[] roster) =>
+            selection != null && selection.index >= 0 && selection.index < roster.Length &&
+            roster[selection.index].IdlePose != null && roster[selection.index].name == selection.assetName
+                ? selection.index : -1;
     }
 
     [Serializable]
@@ -65,6 +80,8 @@ namespace Webbox.Training
             public string name;
             public int mapIndex;
             public string mapName;
+            public LanFighterSelection fighter;
+            public int setupRevision;
             public bool ready;
             public int round;
             public int ack;
@@ -130,15 +147,19 @@ namespace Webbox.Training
         internal void Create(string name) => Queue("create", new Request { name = name });
         internal void Join(string id) => Queue("join", new Request { roomId = id });
         internal void SetMap(int index, string name) => Queue("map", new Request { mapIndex = index, mapName = name });
-        internal void SetReady(bool ready) => Queue("ready", new Request { ready = ready });
-        internal void StartMatch() => Queue("start", new Request());
+        internal void SetFighter(int index, string assetName) => Queue("fighter", new Request
+        {
+            fighter = new LanFighterSelection { index = index, assetName = assetName }
+        });
+        internal void SetReady(bool ready) => Queue("ready", new Request { ready = ready, setupRevision = Room.setupRevision });
+        internal void StartMatch() => Queue("start", new Request { setupRevision = Room.setupRevision });
         internal void ReturnToLobby() => Queue("lobby", new Request { round = Room.round });
         internal void Leave() => Queue("leave", new Request());
-        internal void LeaveIncompatibleRoom()
+        internal void LeaveIncompatibleRoom(string reason)
         {
             if (CommandPending)
                 return;
-            leaveNotice = "地图与房主不匹配，请使用同一版本的游戏。";
+            leaveNotice = reason;
             Leave();
         }
         internal void Refresh() => nextRequest = 0f;
@@ -271,9 +292,13 @@ namespace Webbox.Training
             }
             if (reply == null)
             {
-                if (action == "leave" && queuedAction == null)
-                    ClearRoom();
                 Error = "连不上局域网服务器，请检查地址和服务。";
+                if (action == "leave" && queuedAction == null)
+                {
+                    ClearRoom();
+                    Error = leaveNotice ?? Error;
+                    leaveNotice = null;
+                }
                 nextRequest = Time.unscaledTime + 1f;
                 yield break;
             }

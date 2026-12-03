@@ -27,6 +27,9 @@ class Room:
     ready: bool = False
     map_index: int = -1
     map_name: str = ""
+    host_fighter: dict | None = None
+    guest_fighter: dict | None = None
+    setup_revision: int = 0
     playing: bool = False
     round: int = 0
     inputs: list = field(default_factory=list)
@@ -36,16 +39,23 @@ class Room:
     def summary(self, room_id):
         return dict(id=room_id, name=self.name, occupied=bool(self.guest), ready=self.ready,
                     playing=self.playing, mapIndex=self.map_index, mapName=self.map_name,
-                    round=self.round)
+                    hostFighter=self.host_fighter, guestFighter=self.guest_fighter,
+                    setupRevision=self.setup_revision, round=self.round)
+
+    def change_setup(self):
+        self.ready = False
+        self.setup_revision += 1
 
     def stop(self):
-        self.ready = self.playing = False
+        self.change_setup()
+        self.playing = False
         self.inputs.clear()
         self.last_input = 0
         self.frame = None
 
     def drop_guest(self):
         self.guest = ""
+        self.guest_fighter = None
         self.stop()
 
 
@@ -114,14 +124,41 @@ class Rooms:
             if type(index) is not int or not 0 <= index < 64 or not isinstance(name, str) or not 1 <= len(name) <= 40:
                 error = "地图不可用，请重新选择。"
             else:
-                if index != room.map_index:
-                    room.ready = False
+                if (index, name) != (room.map_index, room.map_name):
+                    room.change_setup()
                 room.map_index, room.map_name = index, name
+        elif action == "fighter" and not room.playing:
+            choice = data.get("fighter")
+            index = choice.get("index") if isinstance(choice, dict) else None
+            name = choice.get("assetName") if isinstance(choice, dict) else None
+            if (type(index) is not int or not 0 <= index <= 2**31 - 1 or
+                    not isinstance(name, str) or not 1 <= len(name) <= 128 or
+                    not name.strip() or not name.isprintable()):
+                error = "角色不可用，请重新选择。"
+            else:
+                choice = {"index": index, "assetName": name}
+                current = room.host_fighter if host else room.guest_fighter
+                if choice != current:
+                    room.change_setup()
+                    if host:
+                        room.host_fighter = choice
+                    else:
+                        room.guest_fighter = choice
         elif action == "ready" and not host and not room.playing:
-            room.ready = data.get("ready") is True
+            if data.get("ready") is not True:
+                room.ready = False
+            elif room.map_index < 0 or room.host_fighter is None or room.guest_fighter is None:
+                error = "请先选定地图，并等双方选好角色。"
+            elif data.get("setupRevision") != room.setup_revision:
+                error = "房间设置已更新，请确认后重新准备。"
+            else:
+                room.ready = True
         elif action == "start" and host and not room.playing:
-            if not room.guest or not room.ready or room.map_index < 0:
-                error = "需要两位玩家、选定地图，并等玩家二准备。"
+            if (not room.guest or not room.ready or room.map_index < 0 or
+                    room.host_fighter is None or room.guest_fighter is None):
+                error = "请选定地图和双方角色，并等玩家二准备。"
+            elif data.get("setupRevision") != room.setup_revision:
+                error = "房间设置已更新，请确认后再开始。"
             else:
                 room.stop()
                 room.playing = True
@@ -175,7 +212,7 @@ class WebboxHandler(SimpleHTTPRequestHandler):
     def do_POST(self):
         action = urlsplit(self.path).path.removeprefix(API)
         if not self.path.startswith(API) or action not in {
-            "create", "join", "map", "ready", "start", "lobby", "leave", "poll", "sync"
+            "create", "join", "map", "fighter", "ready", "start", "lobby", "leave", "poll", "sync"
         }:
             self.reply(dict(error="接口不存在。"), 404)
             return

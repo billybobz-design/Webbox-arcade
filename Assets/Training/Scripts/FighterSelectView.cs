@@ -13,15 +13,18 @@ namespace Webbox.Training
 
         private readonly VisualElement root;
         private readonly Label mapName;
+        private readonly Label fighterBadge;
         private readonly Label fighterName;
         private readonly Label fighterBio;
         private readonly Image fighterImage;
         private readonly VisualElement opponentPanel;
+        private readonly Label opponentBadge;
         private readonly Label opponentName;
         private readonly Label opponentBio;
         private readonly Image opponentImage;
         private readonly Button confirmButton;
         private readonly Sprite target;
+        private readonly FighterSpritePack[] roster;
         private readonly ScrollView rosterScroll;
         private readonly VisualElement grid;
         private readonly Button[] tiles;
@@ -41,11 +44,14 @@ namespace Webbox.Training
         {
             this.root = root.Q("fighter-select");
             this.target = target;
+            this.roster = roster;
             mapName = root.Q<Label>("map-name");
+            fighterBadge = root.Q<Label>("player-badge");
             fighterName = root.Q<Label>("fighter-name");
             fighterBio = root.Q<Label>("fighter-bio");
             fighterImage = root.Q<Image>("fighter-image");
             opponentPanel = root.Q("target-panel");
+            opponentBadge = opponentPanel.Q<Label>("opponent-badge");
             opponentName = opponentPanel.Q<Label>("target-name");
             opponentBio = opponentPanel.Q<Label>("opponent-bio");
             opponentImage = opponentPanel.Q<Image>("target-image");
@@ -84,34 +90,64 @@ namespace Webbox.Training
         internal void SetVisible(bool visible) =>
             root.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
 
-        internal void ShowSelection(string map, FighterSpritePack[] roster, int first, int second, int scrollTo)
+        internal void ShowSelection(string map, int first, int second, int scrollTo)
         {
             mapName.text = map;
-            ShowFighter(fighterImage, fighterName, fighterBio, roster[first]);
+            fighterBadge.text = "P1";
+            opponentBadge.text = "P2";
+            ShowFighter(fighterImage, fighterName, fighterBio, first);
             bool multiplayer = second >= 0;
             opponentPanel.EnableInClassList("opponent-player", multiplayer);
             confirmButton.text = multiplayer ? "回车   开始" : "回车   开始训练";
             if (multiplayer)
-                ShowFighter(opponentImage, opponentName, opponentBio, roster[second]);
+                ShowFighter(opponentImage, opponentName, opponentBio, second);
             else
             {
                 opponentName.text = "训练靶";
                 opponentBio.style.display = DisplayStyle.None;
                 ShowImage(opponentImage, target, TargetCrop);
             }
+            ShowRoster(first, second, scrollTo);
+        }
 
+        internal void ShowLanSelection(string map, int first, int second, bool isHost, int scrollTo)
+        {
+            mapName.text = map;
+            fighterBadge.text = isHost ? "P1 · 你" : "P1";
+            opponentBadge.text = isHost ? "P2" : "P2 · 你";
+            opponentPanel.AddToClassList("opponent-player");
+            confirmButton.text = "回车   确认角色";
+            ShowFighter(fighterImage, fighterName, fighterBio, first);
+            ShowFighter(opponentImage, opponentName, opponentBio, second);
+            ShowRoster(first, second, scrollTo);
+        }
+
+        private void ShowRoster(int first, int second, int scrollTo)
+        {
             for (int i = 0; i < tiles.Length; i++)
             {
                 tiles[i].EnableInClassList("selected", i == first);
                 tiles[i].EnableInClassList("selected-p2", i == second);
             }
-            // Wait for the visible panel to finish layout before scrolling to its current selection.
-            Button selectedTile = tiles[scrollTo];
-            rosterScroll.schedule.Execute(() => rosterScroll.ScrollTo(selectedTile));
+            if (scrollTo >= 0)
+            {
+                // Wait for the visible panel to finish layout before scrolling to its current selection.
+                Button selectedTile = tiles[scrollTo];
+                rosterScroll.schedule.Execute(() => rosterScroll.ScrollTo(selectedTile));
+            }
         }
 
-        private static void ShowFighter(Image image, Label name, Label bio, FighterSpritePack fighter)
+        private void ShowFighter(Image image, Label name, Label bio, int index)
         {
+            if (index < 0)
+            {
+                name.text = "未选角色";
+                bio.style.display = DisplayStyle.None;
+                ShowImage(image, null, FullFrame);
+                return;
+            }
+
+            FighterSpritePack fighter = roster[index];
             name.text = fighter.DisplayName;
             bio.text = fighter.Biography;
             bio.style.display = string.IsNullOrWhiteSpace(bio.text) ? DisplayStyle.None : DisplayStyle.Flex;
@@ -122,6 +158,7 @@ namespace Webbox.Training
 
         private static void ShowImage(Image image, Sprite sprite, Rect crop)
         {
+            image.style.visibility = sprite != null ? Visibility.Visible : Visibility.Hidden;
             if (sprite == null)
             {
                 image.image = null;

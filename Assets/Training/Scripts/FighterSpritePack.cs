@@ -12,10 +12,24 @@ namespace Webbox.Training
         [SerializeField, Tooltip("Vertical hitbox adjustments in world units. X: light, Y: hook, Z: heavy.")]
         private Vector3 hitHeightOffsets;
 
+        [Header("Fighter stats")]
+        [SerializeField, Min(1)] private int maxHealth = 100;
+        [SerializeField, Min(.01f)] private float moveSpeedMultiplier = 1f;
+        [SerializeField, Min(.01f)] private float strikeReachMultiplier = 1f;
+
+        [Header("Attack timing")]
+        [SerializeField, Min(.01f)] private float attackTimingMultiplier = 1f;
+        [SerializeField, Min(0f), Tooltip("Fixed startup in seconds. Zero uses the move timing.")]
+        private float windupOverride;
+        [SerializeField, Min(0f), Tooltip("Fixed recovery in seconds. Zero uses the move timing and fatigue.")]
+        private float recoveryOverride;
+
         [Header("Stances · face right, pivot at feet")]
         [SerializeField, Min(0.01f)] private float artworkScale = 1f;
         [SerializeField] private Sprite[] idleFrames;
         [SerializeField] private Sprite[] walkFrames;
+        [SerializeField, Min(0.01f)] private float walkFrameRateMultiplier = 1f;
+        [SerializeField] private bool reverseWalkWhenBacking;
         [SerializeField] private Sprite[] guardFrames;
         [SerializeField] private Sprite[] crouchFrames;
         [SerializeField] private Sprite[] jumpFrames;
@@ -96,6 +110,8 @@ namespace Webbox.Training
         [SerializeField, Tooltip("Near arm bounds in pixels from the bottom-left of each hold frame.")]
         private Rect waistHoldNearArm;
         [SerializeField] private Sprite waistHeldPose;
+        [Header("Rising uppercut")]
+        [SerializeField] private Move risingUppercut = new(AttackLevel.High, .14f, .12f, .30f, 22, .89f, 1.52f, .82f, 1.06f);
 
         internal Move GetMove(TrainingFighter.PunchKind kind) => kind switch
         {
@@ -112,10 +128,19 @@ namespace Webbox.Training
             TrainingFighter.PunchKind.CrouchHighKick => crouchHighKick,
             TrainingFighter.PunchKind.Throw => closeThrow,
             TrainingFighter.PunchKind.WaistHold => waistHold,
+            TrainingFighter.PunchKind.RisingUppercut => risingUppercut,
             _ => lowPunch
         };
 
+        internal int MaxHealth => maxHealth;
+        internal float MoveSpeedMultiplier => moveSpeedMultiplier;
+        internal float StrikeReachMultiplier => strikeReachMultiplier;
+        internal float AttackTimingMultiplier => attackTimingMultiplier;
+        internal float WindupOverride => windupOverride;
+        internal float RecoveryOverride => recoveryOverride;
         internal float ArtworkScale => artworkScale;
+        internal float WalkFrameRateMultiplier => walkFrameRateMultiplier;
+        internal bool ReverseWalkWhenBacking => reverseWalkWhenBacking;
         internal Sprite IdlePose => idleFrames != null && idleFrames.Length > 0 ? idleFrames[0] : null;
         internal Sprite AirShadow => airShadow;
         internal Sprite ThrowReaction => throwReaction;
@@ -123,6 +148,7 @@ namespace Webbox.Training
         internal Sprite WaistHeldPose => waistHeldPose;
         internal bool HasThrow => closeThrow.activeFrames?.Length > 0;
         internal bool HasWaistHold => waistHoldLoopFrames?.Length > 0;
+        internal bool HasRisingUppercut => risingUppercut.activeFrames?.Length > 0;
         internal bool HasCrouchLowKick => crouchLowKick.activeFrames?.Length > 0;
         internal bool HasCrouchHighKick => crouchHighKick.activeFrames?.Length > 0;
         internal string DisplayName => string.IsNullOrWhiteSpace(displayName) ? name : displayName;
@@ -145,7 +171,7 @@ namespace Webbox.Training
             TrainingFighter.Stance.Crouch => crouchFrames,
             TrainingFighter.Stance.Jump => jumpFrames,
             TrainingFighter.Stance.Land => landFrames,
-            TrainingFighter.Stance.Knockout => knockoutFrames,
+            TrainingFighter.Stance.Knockout or TrainingFighter.Stance.Knockdown => knockoutFrames,
             TrainingFighter.Stance.Rise => riseFrames,
             _ => idleFrames
         };

@@ -41,6 +41,7 @@ namespace Webbox.Training
         private const int WinsRequired = 2;
         private const float KnockoutHoldSeconds = 1.55f;
         private const double WaistHoldChordSeconds = .06;
+        private const double RisingUppercutChordSeconds = .06;
         private static readonly Rect TrainingButton = new Rect(48, 246, 300, 60);
         private static readonly Rect LocalMultiplayerButton = new Rect(48, 318, 300, 60);
         private static readonly Rect LanButton = new Rect(48, 390, 300, 60);
@@ -87,7 +88,8 @@ namespace Webbox.Training
         private FighterSelectView fighterSelectView;
         private LanRoomClient lan;
         private LanLobbyView lanView;
-        private FighterSpritePack lanFighterPack;
+        private LanRoom displayedLanSelectionRoom;
+        private int lanFighterIndex;
         private bool originalRunInBackground;
         private int networkRound;
         private int networkTick;
@@ -106,10 +108,13 @@ namespace Webbox.Training
         private int matchMenuSelection;
         private (MenuAction Action, int Index) mousePress;
         private bool showBoxes;
+        private bool showControls;
         private GUIStyle label;
         private Rect viewport;
         private BufferedPunch primaryPunch;
         private BufferedPunch secondPunch;
+        private BufferedPunch primaryUppercut;
+        private BufferedPunch secondUppercut;
 
         private struct BufferedPunch
         {
@@ -143,24 +148,23 @@ namespace Webbox.Training
             {
                 VisualElement root = fighterSelectDocument.rootVisualElement;
                 root.Q("fighter-select").style.display = DisplayStyle.None;
-                if (secondFighter != null)
-                {
-                    lanFighterPack = fighter.SpritePack;
-                    lan = new LanRoomClient(this, lanServerUrl);
-                    lanView = new LanLobbyView(root, lan, () =>
-                    {
-                        if (!lan.CommandPending)
-                        {
-                            mode = PlayMode.Training;
-                            SetScreen(ScreenMode.MainMenu);
-                        }
-                    }, ChooseLanMap);
-                }
                 if (selectedFighter >= 0 && fighterSelectDocument.visualTreeAsset != null && fighterTileTemplate != null)
                 {
                     fighterSelectView = new FighterSelectView(root, fighterTileTemplate, roster, target.PreviewSprite,
                         index => SelectFighter(index, false), () => ApplyMenuAction(MenuAction.Back, 0),
                         () => ApplyMenuAction(MenuAction.Confirm, 0));
+                    if (secondFighter != null)
+                    {
+                        lan = new LanRoomClient(this, lanServerUrl);
+                        lanView = new LanLobbyView(root, lan, roster, () =>
+                        {
+                            if (!lan.CommandPending)
+                            {
+                                mode = PlayMode.Training;
+                                SetScreen(ScreenMode.MainMenu);
+                            }
+                        }, ChooseLanMap, ChooseLanFighter);
+                    }
                 }
             }
             SetScreen(ScreenMode.MainMenu);
@@ -180,7 +184,23 @@ namespace Webbox.Training
                 return;
             }
 
-            if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame)
+            bool escapePressed = keyboard?.escapeKey.wasPressedThisFrame == true;
+            bool toggleControls = keyboard?.pKey.wasPressedThisFrame == true || (showControls && escapePressed);
+            if (toggleControls)
+            {
+                showControls = !showControls;
+                ClearPunchBuffers();
+                mousePress = default;
+            }
+
+            if (showControls || toggleControls)
+            {
+                if (IsLan)
+                    StepLan(default, Time.deltaTime);
+                return;
+            }
+
+            if (escapePressed)
             {
                 SetMatchMenu(matchMenu switch
                 {
@@ -220,6 +240,17 @@ namespace Webbox.Training
                 StepTraining(keyboard, input, Time.deltaTime, now);
         }
 
+        private void LateUpdate()
+        {
+            bool showBlur = screen == ScreenMode.Training && (IsLan || (!showControls && matchMenu == MatchMenu.Closed));
+            float deltaTime = Time.unscaledDeltaTime;
+            fighter.UpdateMotionBlur(showBlur, deltaTime);
+            if (secondFighter != null && secondFighter.isActiveAndEnabled)
+                secondFighter.UpdateMotionBlur(showBlur, deltaTime);
+            if (target.isActiveAndEnabled)
+                target.UpdateMotionBlur(showBlur, deltaTime);
+        }
+
         private void UpdateLan()
         {
             if (lan == null || !IsLan)
@@ -228,25 +259,34 @@ namespace Webbox.Training
             LanRoom room = lan.Room;
             if (room == null)
             {
-                if (screen is ScreenMode.LanLobby or ScreenMode.Training or ScreenMode.MapSelect)
+                if (screen is ScreenMode.LanLobby or ScreenMode.Training or ScreenMode.MapSelect or ScreenMode.FighterSelect)
                     SetScreen(ScreenMode.LanBrowser);
             }
             else if (room.playing)
             {
                 if (screen != ScreenMode.Training || networkRound != room.round)
                 {
+                    int first = LanFighterSelection.FindInRoster(room.hostFighter, roster);
+                    int second = LanFighterSelection.FindInRoster(room.guestFighter, roster);
                     if (room.mapIndex < 0 || room.mapIndex >= maps.Length ||
                         room.mapName != maps[room.mapIndex].DisplayName)
-                        lan.LeaveIncompatibleRoom();
+                        lan.LeaveIncompatibleRoom("地图与房主不匹配，请使用同一版本的游戏。");
+                    else if (first < 0 || second < 0)
+                        lan.LeaveIncompatibleRoom("角色与房主不匹配，请使用同一版本的游戏。");
                     else
                     {
                         selectedMap = room.mapIndex;
                         networkRound = room.round;
                         lan.BeginRound();
                         networkTick = displayedTick = 0;
-                        StartTraining();
+                        StartTraining(first, second);
                     }
                 }
+            }
+            else if (screen == ScreenMode.FighterSelect)
+            {
+                if (room != displayedLanSelectionRoom)
+                    RefreshFighterSelection(-1);
             }
             else if (screen != ScreenMode.MapSelect && screen != ScreenMode.LanLobby)
                 SetScreen(ScreenMode.LanLobby);
@@ -263,6 +303,19 @@ namespace Webbox.Training
             if (lan.Room.mapIndex >= 0 && lan.Room.mapIndex < maps.Length)
                 selectedMap = lan.Room.mapIndex;
             SetScreen(ScreenMode.MapSelect);
+        }
+
+        private void ChooseLanFighter()
+        {
+            LanRoom room = lan.Room;
+            if (room == null || room.playing || lan.CommandPending)
+                return;
+
+            LanFighterSelection choice = lan.IsHost ? room.hostFighter : room.guestFighter;
+            lanFighterIndex = LanFighterSelection.FindInRoster(choice, roster);
+            if (lanFighterIndex < 0)
+                lanFighterIndex = selectedFighter;
+            SetScreen(ScreenMode.FighterSelect);
         }
 
         private LanInput ReadInput(Keyboard keyboard, TrainingFighter player, double now)
@@ -282,7 +335,43 @@ namespace Webbox.Training
             };
             input.attack = (int)ReadAttack(player, input, keyboard.jKey, keyboard.lKey, keyboard.kKey, keyboard.iKey,
                 ref primaryPunch, now);
+            ReadRisingUppercut(player, ref input, keyboard.sKey, keyboard.lKey, keyboard.iKey, ref primaryUppercut, now);
             return input;
+        }
+
+        private static void ReadRisingUppercut(TrainingFighter player, ref LanInput input,
+            KeyControl crouch, KeyControl rightPunch, KeyControl highKick, ref BufferedPunch buffer, double now)
+        {
+            if (player.SpritePack?.HasRisingUppercut != true)
+                return;
+
+            bool completingChord = crouch.wasPressedThisFrame || rightPunch.wasPressedThisFrame || highKick.wasPressedThisFrame;
+            if (completingChord && crouch.isPressed && rightPunch.isPressed && highKick.isPressed)
+            {
+                input.jump = false;
+                input.attack = (int)AttackButton.RisingUppercut;
+                buffer = default;
+                return;
+            }
+
+            if (input.attack is not (0 or (int)AttackButton.HP or (int)AttackButton.HK))
+            {
+                buffer = default;
+                return;
+            }
+
+            // Leave time for the remaining keys before acting on a punch or kick.
+            if (buffer.button == AttackButton.None && input.attack != 0)
+                buffer = new BufferedPunch { button = (AttackButton)input.attack, expires = now + RisingUppercutChordSeconds };
+
+            if (now < buffer.expires)
+            {
+                input.attack = 0;
+                return;
+            }
+
+            input.attack = (int)buffer.button;
+            buffer = default;
         }
 
         private AttackButton ReadAttack(TrainingFighter player, LanInput input, KeyControl leftPunch, KeyControl rightPunch,
@@ -328,6 +417,7 @@ namespace Webbox.Training
         private void ClearPunchBuffers()
         {
             primaryPunch = secondPunch = default;
+            primaryUppercut = secondUppercut = default;
         }
 
         private void StepTraining(Keyboard keyboard, LanInput input, float deltaTime, double now)
@@ -345,6 +435,8 @@ namespace Webbox.Training
                 };
                 secondInput.attack = (int)ReadAttack(secondFighter, secondInput, keyboard.digit7Key, keyboard.digit8Key,
                     keyboard.digit9Key, keyboard.digit0Key, ref secondPunch, now);
+                ReadRisingUppercut(secondFighter, ref secondInput, keyboard.downArrowKey, keyboard.digit8Key,
+                    keyboard.digit0Key, ref secondUppercut, now);
                 StepVersus(input, secondInput, deltaTime);
                 return;
             }
@@ -360,7 +452,7 @@ namespace Webbox.Training
                 target.StartProbe(fighter);
             StepFighter(fighter, input, deltaTime, target);
             if (!fighter.HitPaused)
-                target.Step(deltaTime, fighter);
+                target.Step(deltaTime, fighter, leftBoundary.position.x, rightBoundary.position.x);
         }
 
         private void StepVersus(LanInput p1, LanInput p2, float deltaTime)
@@ -429,7 +521,7 @@ namespace Webbox.Training
             float left = leftBoundary.position.x;
             float right = rightBoundary.position.x;
             var attack = input.attack >= (int)TrainingFighter.AttackButton.LP &&
-                input.attack <= (int)TrainingFighter.AttackButton.WaistHold
+                input.attack <= (int)TrainingFighter.AttackButton.RisingUppercut
                 ? (TrainingFighter.AttackButton)input.attack : TrainingFighter.AttackButton.None;
             player.Step(deltaTime, Mathf.Clamp(input.direction, -1, 1), attack,
                 input.jump, input.crouch, input.guard, left, right, opponent,
@@ -463,6 +555,8 @@ namespace Webbox.Training
                     if (score.revision != frame.score.revision)
                     {
                         ClearPunchBuffers();
+                        fighter.ClearMotionBlur();
+                        secondFighter.ClearMotionBlur();
                         input = input.HeldOnly();
                     }
                     score = frame.score;
@@ -499,7 +593,7 @@ namespace Webbox.Training
                     int previous = keyboard.leftArrowKey.wasPressedThisFrame || keyboard.aKey.wasPressedThisFrame ? 1 : 0;
                     if (screen == ScreenMode.MapSelect)
                         selectedMap = (selectedMap + next - previous + maps.Length) % maps.Length;
-                    else if (IsMultiplayer)
+                    else if (mode == PlayMode.LocalMultiplayer)
                     {
                         MoveFighterSelection(DirectionPressed(keyboard.aKey, keyboard.dKey),
                             DirectionPressed(keyboard.wKey, keyboard.sKey), false);
@@ -594,7 +688,7 @@ namespace Webbox.Training
             if (horizontal == 0 && vertical == 0)
                 return;
 
-            int index = secondPlayer ? selectedSecondFighter : selectedFighter;
+            int index = IsLan ? lanFighterIndex : secondPlayer ? selectedSecondFighter : selectedFighter;
             if (horizontal == 0)
             {
                 int next = FindFighterInOtherRow(index, vertical);
@@ -640,7 +734,9 @@ namespace Webbox.Training
 
         private void SelectFighter(int index, bool secondPlayer)
         {
-            if (secondPlayer)
+            if (IsLan)
+                lanFighterIndex = index;
+            else if (secondPlayer)
                 selectedSecondFighter = index;
             else
                 selectedFighter = index;
@@ -649,8 +745,20 @@ namespace Webbox.Training
 
         private void RefreshFighterSelection(int scrollTo)
         {
-            fighterSelectView.ShowSelection(CurrentMapName, roster, selectedFighter,
-                IsMultiplayer ? selectedSecondFighter : -1, scrollTo);
+            if (IsLan)
+            {
+                LanRoom room = lan.Room;
+                if (room == null)
+                    return;
+                displayedLanSelectionRoom = room;
+                int first = lan.IsHost ? lanFighterIndex : LanFighterSelection.FindInRoster(room.hostFighter, roster);
+                int second = !lan.IsHost ? lanFighterIndex : LanFighterSelection.FindInRoster(room.guestFighter, roster);
+                fighterSelectView.ShowLanSelection(room.mapIndex >= 0 ? room.mapName : "尚未选图",
+                    first, second, lan.IsHost, scrollTo);
+            }
+            else
+                fighterSelectView.ShowSelection(CurrentMapName, selectedFighter,
+                    IsMultiplayer ? selectedSecondFighter : -1, scrollTo);
         }
 
         private (MenuAction Action, int Index) GetMenuAction(Mouse mouse)
@@ -708,7 +816,7 @@ namespace Webbox.Training
                     selectedMap = index;
                     break;
                 case MenuAction.Back:
-                    if (IsLan && screen == ScreenMode.MapSelect)
+                    if (IsLan && screen is (ScreenMode.MapSelect or ScreenMode.FighterSelect))
                         SetScreen(ScreenMode.LanLobby);
                     else
                         SetScreen(screen == ScreenMode.FighterSelect && maps.Length > 0
@@ -731,35 +839,41 @@ namespace Webbox.Training
                         SetScreen(ScreenMode.LanLobby);
                         break;
                     }
+                    if (IsLan && screen == ScreenMode.FighterSelect)
+                    {
+                        if (lan.Room?.playing == false && !lan.CommandPending)
+                        {
+                            lan.SetFighter(lanFighterIndex, roster[lanFighterIndex].name);
+                            SetScreen(ScreenMode.LanLobby);
+                        }
+                        break;
+                    }
                     if (screen == ScreenMode.MainMenu && maps.Length > 0)
                         SetScreen(ScreenMode.MapSelect);
                     else if (screen != ScreenMode.FighterSelect && fighterSelectView != null)
                         SetScreen(ScreenMode.FighterSelect);
                     else
-                        StartTraining();
+                        StartTraining(selectedFighter, IsMultiplayer ? selectedSecondFighter : -1);
                     break;
             }
         }
 
-        private void StartTraining()
+        private void StartTraining(int first, int second)
         {
             if (maps.Length > 0)
                 stageBackdrop.sprite = maps[selectedMap].Backdrop;
-            if (IsLan)
-                fighter.SelectSpritePack(lanFighterPack);
-            else if (selectedFighter >= 0)
-                fighter.SelectSpritePack(roster[selectedFighter]);
+            if (first >= 0)
+                fighter.SelectSpritePack(roster[first]);
             SetScreen(ScreenMode.Training);
-            if (IsLan)
-                secondFighter.SelectSpritePack(lanFighterPack);
-            else if (IsMultiplayer && selectedSecondFighter >= 0)
-                secondFighter.SelectSpritePack(roster[selectedSecondFighter]);
+            if (second >= 0)
+                secondFighter.SelectSpritePack(roster[second]);
             ResetTraining();
         }
 
         private void SetScreen(ScreenMode next)
         {
             screen = next;
+            showControls = false;
             Application.runInBackground = originalRunInBackground || (IsLan && next != ScreenMode.MainMenu);
             SetMatchMenu(MatchMenu.Closed);
             target.gameObject.SetActive(next == ScreenMode.Training && !IsMultiplayer);
@@ -772,7 +886,7 @@ namespace Webbox.Training
             fighterSelectView?.SetVisible(next == ScreenMode.FighterSelect);
             lanView?.SetVisible(lanMenu, next == ScreenMode.LanLobby);
             if (next == ScreenMode.FighterSelect)
-                RefreshFighterSelection(selectedFighter);
+                RefreshFighterSelection(IsLan ? lanFighterIndex : selectedFighter);
             if (menuBackdrop != null)
                 menuBackdrop.enabled = next == ScreenMode.MainMenu && menuBackdrop.sprite != null;
         }
@@ -848,14 +962,18 @@ namespace Webbox.Training
                 DrawImpact(fighter.Impact);
                 DrawImpact(IsMultiplayer ? secondFighter.Impact : target.Impact);
                 if (IsMultiplayer)
-                    DrawVersusStatus();
-                else
                 {
-                    DrawFooter(fighter);
-                    if (matchMenu == MatchMenu.Closed)
-                        DrawWaistHoldHint();
+                    DrawVersusStatus();
+                    Fill(814, 502, 118, 30, Ink);
+                    Key(820, 506, "P", "操作键位", 23);
                 }
-                if (matchMenu != MatchMenu.Closed)
+                else
+                    DrawFooter(fighter);
+                if (showControls)
+                    DrawControlsOverlay();
+                else if (matchMenu == MatchMenu.Closed)
+                    DrawMoveHint();
+                else
                     DrawMatchMenu();
             }
             else if (screen == ScreenMode.MapSelect)
@@ -908,6 +1026,93 @@ namespace Webbox.Training
             DrawSelectButton(MatchFirstButton, first, hover == (MenuAction.Confirm, 0), matchMenuSelection == 0);
             DrawSelectButton(MatchSecondButton, second, hover == (MenuAction.Confirm, 1), matchMenuSelection == 1);
             Text(296, 345, 368, 30, hint, 12, Muted, true, TextAnchor.MiddleCenter);
+        }
+
+        private void DrawControlsOverlay()
+        {
+            bool localDuel = mode == PlayMode.LocalMultiplayer;
+            float width = localDuel ? 864f : 620f;
+            float left = (Width - width) / 2f;
+            float cardLeft = left + 20f;
+            float cardWidth = localDuel ? (width - 54f) / 2f : width - 40f;
+            Fill(0, 0, Width, Height, new Color(0f, 0f, 0f, .66f));
+            Fill(left, 24, width, 492, MenuButtonBorder);
+            Fill(left + 2, 26, width - 4, 488, MenuKeyBackground);
+            Text(cardLeft, 36, 240, 42, "操作键位", 30, Paper, true);
+            Text(left + width - 220, 38, 200, 40, "P / Esc  关闭", 14, Amber, true, TextAnchor.MiddleRight);
+            Fill(cardLeft, 85, width - 40, 2, Brass.linear);
+
+            if (localDuel)
+            {
+                DrawPlayerControls(cardLeft, cardWidth, fighter, secondFighter, "P1", false, Amber);
+                DrawPlayerControls(cardLeft + cardWidth + 14f, cardWidth, secondFighter, fighter, "P2", true, Mint);
+            }
+            else if (IsLan && !lan.IsHost)
+                DrawPlayerControls(cardLeft, cardWidth, secondFighter, fighter, "你 · P2", false, Mint);
+            else
+                DrawPlayerControls(cardLeft, cardWidth, fighter, IsLan ? secondFighter : null,
+                    IsLan ? "你 · P1" : "P1", false, Amber);
+
+            Fill(cardLeft, 451, width - 40, 1, Line);
+            string shortcuts = IsLan && !lan.IsHost ? "H  判定框   ·   Esc  对局菜单" : "R  重置   ·   H  判定框   ·   Esc  对局菜单";
+            if (!IsMultiplayer)
+                shortcuts += "   ·   G  切换靶子防御   ·   T  靶子出招 / 模拟挣脱";
+            Text(cardLeft, 456, width - 40, 24, shortcuts, 13, Paper, false);
+            Text(cardLeft, 483, width - 40, 20,
+                IsLan ? "前 / 后以对手方向为准   ·   联机对局仍在进行" : "前 / 后以对手方向为准",
+                12, Muted, false);
+        }
+
+        private void DrawPlayerControls(float x, float width, TrainingFighter player, TrainingFighter opponent,
+            string slot, bool arrowKeys, Color accent)
+        {
+            FighterSpritePack pack = player.SpritePack;
+            string jump = arrowKeys ? "↑" : "W";
+            string crouch = arrowKeys ? "↓" : "S";
+            string guard = arrowKeys ? "右 Shift" : "Space";
+            string leftPunch = arrowKeys ? "7" : "J";
+            string rightPunch = arrowKeys ? "8" : "L";
+            string lowKick = arrowKeys ? "9" : "K";
+            string highKick = arrowKeys ? "0" : "I";
+
+            Fill(x, 97, width, 31, MenuButtonBackground);
+            Fill(x, 97, 3, 31, accent);
+            Text(x + 12, 97, width - 24, 31, $"{slot} · {pack?.DisplayName ?? "拳手"}", 16, Paper, true);
+            float y = 148;
+            Text(x + 12, 128, width - 24, 20, "基本操作", 12, accent, true);
+            DrawControlRow(x, width, ref y, "左右移动", arrowKeys ? "← / →" : "A / D");
+            DrawControlRow(x, width, ref y, "跳跃 / 下蹲", $"{jump} / {crouch}");
+            DrawControlRow(x, width, ref y, "站防 / 蹲防", $"{guard} / {crouch} + {guard}");
+            DrawControlRow(x, width, ref y, "左拳 / 右拳", $"{leftPunch} / {rightPunch}");
+            DrawControlRow(x, width, ref y, "下踢 / 上踢", $"{lowKick} / {highKick}");
+
+            Text(x + 12, y + 2, width - 24, 20, "招式与技能", 12, accent, true);
+            y += 22;
+            DrawControlRow(x, width, ref y, "蹲拳 / 上勾拳", $"{crouch} + {leftPunch} / {crouch} + {rightPunch}");
+            DrawControlRow(x, width, ref y, "扫腿 / 回旋踢", $"后 + {lowKick} / 后 + {highKick}");
+            DrawControlRow(x, width, ref y, "跳拳 / 跳踢", $"空中 {leftPunch}、{rightPunch} / {lowKick}、{highKick}");
+            if (pack?.HasCrouchLowKick == true && pack.HasCrouchHighKick)
+                DrawControlRow(x, width, ref y, "蹲姿低踢 / 高踢", $"{crouch} + {lowKick} / {crouch} + {highKick}");
+            else if (pack?.HasCrouchLowKick == true)
+                DrawControlRow(x, width, ref y, "蹲姿低踢", $"{crouch} + {lowKick}");
+            else if (pack?.HasCrouchHighKick == true)
+                DrawControlRow(x, width, ref y, "蹲姿高踢", $"{crouch} + {highKick}");
+            if (pack?.HasThrow == true)
+                DrawControlRow(x, width, ref y, "投技（贴身）", $"前 + {leftPunch}");
+            if (pack?.HasWaistHold == true)
+                DrawControlRow(x, width, ref y, "抱腰锁（贴身）", $"按住 前 + {leftPunch} + {rightPunch}");
+            if (pack?.HasRisingUppercut == true)
+                DrawControlRow(x, width, ref y, "升龙拳（可破锁）", $"{crouch} + {rightPunch} + {highKick}");
+            if (opponent?.SpritePack?.HasWaistHold == true)
+                DrawControlRow(x, width, ref y, "挣脱抱腰锁", $"连按 {jump} 三次");
+        }
+
+        private void DrawControlRow(float x, float width, ref float y, string action, string keys)
+        {
+            Fill(x + 12, y + 20, width - 24, 1, Line);
+            Text(x + 12, y, 162, 21, action, 13, Paper, false);
+            Text(x + 174, y, width - 186, 21, keys, 13, Paper, true, TextAnchor.MiddleRight);
+            y += 21;
         }
 
         private void DrawModeButton(Rect button, string title, string hint, bool selected, bool hovered)
@@ -1145,6 +1350,7 @@ namespace Webbox.Training
             Key(251, 506, "K", "下踢", 24);
             Key(355, 506, "I", "上踢", 24);
             Key(480, 506, "H", "判定框", 23, showBoxes);
+            Key(704, 476, "P", "操作键位", 23);
             Key(816, 476, "Esc", "菜单", 37);
 
             Fill(585, 479, 1, 46, Line);
@@ -1164,9 +1370,10 @@ namespace Webbox.Training
                 TrainingFighter.PunchKind.CrouchHighKick => "蹲姿高踢",
                 TrainingFighter.PunchKind.Throw => "投技",
                 TrainingFighter.PunchKind.WaistHold => "抱腰锁",
+                TrainingFighter.PunchKind.RisingUppercut => "升龙拳",
                 _ => ""
             };
-            Text(604, 477, 145, 17, punch, 12, Muted, true);
+            Text(604, 477, 96, 17, punch, 12, Muted, true);
             var phase = player.Phase;
             string state = phase switch
             {
@@ -1209,10 +1416,31 @@ namespace Webbox.Training
                     TextAnchor.MiddleRight);
         }
 
-        private void DrawWaistHoldHint()
+        private void DrawMoveHint()
         {
             string hint;
-            if (fighter.Phase == TrainingFighter.PunchPhase.Crossing)
+            if (IsLan)
+            {
+                TrainingFighter player = lan.IsHost ? fighter : secondFighter;
+                if (score.phase != RoundPhase.Fighting || player.SpritePack?.HasRisingUppercut != true)
+                    return;
+                hint = "S + L + I 升龙拳 · 被锁时破锁击倒";
+            }
+            else if (IsMultiplayer)
+            {
+                if (score.phase != RoundPhase.Fighting)
+                    return;
+                bool p1Uppercut = fighter.SpritePack?.HasRisingUppercut == true;
+                bool p2Uppercut = secondFighter.SpritePack?.HasRisingUppercut == true;
+                if (!p1Uppercut && !p2Uppercut)
+                    return;
+                string keys = p1Uppercut && p2Uppercut ? "P1 S + L + I / P2 ↓ + 8 + 0"
+                    : p1Uppercut ? "P1 S + L + I" : "P2 ↓ + 8 + 0";
+                hint = $"{keys} 升龙拳 · 被锁时破锁击倒";
+            }
+            else if (fighter.SpritePack?.HasRisingUppercut == true)
+                hint = "升龙拳 · S + L + I · 命中时大幅击退";
+            else if (fighter.Phase == TrainingFighter.PunchPhase.Crossing)
                 hint = "XYY 正在绕到对手身后";
             else if (fighter.CurrentStance == TrainingFighter.Stance.Held)
                 hint = "P1 被锁住 · 连按 W 三次挣脱";
